@@ -428,6 +428,21 @@
     generateButton.addEventListener("click", generateCard);
     clearButton.addEventListener("click", clearMarks);
 
+    // Draw page - 5 click of Purple-O
+    let consecutiveOClicks = 0;
+    bingoCard.addEventListener("click", (event) => {
+      const clickedOHeader = event.target.closest(".header-o");
+      if (clickedOHeader) {
+        consecutiveOClicks++;
+        if (consecutiveOClicks >= 5) {
+          window.location.assign("./draw");
+        }
+      } else {
+        consecutiveOClicks = 0;
+      }
+    });
+
+
     // Initial load setup
     updateTexts();
     generateCard();
