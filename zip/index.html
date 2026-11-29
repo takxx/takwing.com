@@ -388,7 +388,7 @@ let mosaicColors = mosaicRed;
 (() => {
   "use strict";
 
-  const copy = {
+const copy = {
     en: {
       title: "Zip",
       intro: "Choose a board size and language.",
@@ -399,6 +399,7 @@ let mosaicColors = mosaicRed;
       newGame: "New game",
       move: "Draw one continuous path from 1 through every hexagon to {end}.",
       wrong: "Visit the numbered hexes in order.",
+      lastEarly: "Visit all other hexagons before entering the final numbered hex.",
       win: "Puzzle complete!",
       time: "Completed in {n} seconds.",
       close: "Close",
@@ -414,6 +415,7 @@ let mosaicColors = mosaicRed;
       newGame: "Nueva partida",
       move: "Traza un único camino continuo desde el 1, pasando por todos los hexágonos, hasta el {end}.",
       wrong: "Visita los hexágonos numerados en orden.",
+      lastEarly: "Visita todos los demás hexágonos antes de entrar en el último hexágono numerado.",
       win: "¡Puzle completado!",
       time: "Completado en {n} segundos.",
       close: "Cerrar",
@@ -427,8 +429,9 @@ let mosaicColors = mosaicRed;
       start: "開始遊戲",
       reset: "重設",
       newGame: "開新局",
-      move: "畫一條連續嘅路線，由 1 開始，經過晒每個六角格，去到 {end} 為止。",
-      wrong: "請按順序經過有數字的六角格。",
+      move: "由 1 開始順序畫一條路線，經過晒所有六角格，去到 {end} 為止。",
+      wrong: "請順序經過有數字的六角格。",
+      lastEarly: "進入最後一個數字格前，請先經過其他所有六角格。",
       win: "過關！",
       time: "用咗 {n} 秒完成。",
       close: "關閉",
@@ -586,47 +589,49 @@ function makePath() {
     );
   }
 
-  // Search for a second route consistent with the numbered checkpoints.
-  // A single found route is not proof of uniqueness if the node limit is hit.
-  function checkUniqueness(maxNodes = 320000) {
-    const total = size * size;
-    const visited = new Uint8Array(total);
-    let nodes = 0;
-    let solutions = 0;
-    let limited = false;
-
-    function walk(current, step, nextLabel) {
-      if (solutions >= 2) return;
-      if (++nodes > maxNodes) {
-        limited = true;
-        return;
-      }
-
-      if (step === total) {
-        if (nextLabel === checkpoints.size + 1) solutions++;
-        return;
-      }
-
-      for (const next of neighbors(current)) {
-        if (visited[next]) continue;
-
-        const label = checkpoints.get(next);
-        if (label && label !== nextLabel) continue;
-
-        visited[next] = 1;
-        walk(next, step + 1, label ? nextLabel + 1 : nextLabel);
-        visited[next] = 0;
-
-        if (solutions >= 2 || limited) return;
+  function isTrivialPuzzle(path, checkpointMap) {
+    const total = path.length;
+    const checkpointIds = [...checkpointMap.entries()]
+      .sort((a, b) => a[1] - b[1])
+      .map(([id]) => id);
+  
+    // Check how evenly spaced checkpoints are along the generated route.
+    const routeIndex = new Map(path.map((id, index) => [id, index]));
+    const gaps = checkpointIds.slice(1).map((id, index) =>
+      routeIndex.get(id) - routeIndex.get(checkpointIds[index])
+    );
+  
+    const meanGap = gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length;
+    const variance =
+      gaps.reduce((sum, gap) => sum + (gap - meanGap) ** 2, 0) / gaps.length;
+    const gapVariation = meanGap ? Math.sqrt(variance) / meanGap : 0;
+  
+    // Check whether checkpoints are spread across the board.
+    const zones = new Set();
+    for (const id of checkpointIds) {
+      const [row, col] = coords(id);
+      const zoneRow = Math.min(2, Math.floor((row / size) * 3));
+      const zoneCol = Math.min(2, Math.floor((col / size) * 3));
+      zones.add(`${zoneRow},${zoneCol}`);
+    }
+  
+    // Count numbered checkpoints directly adjacent to one another.
+    let adjacentCheckpointPairs = 0;
+    for (let i = 1; i < checkpointIds.length; i += 1) {
+      if (neighbors(checkpointIds[i - 1]).includes(checkpointIds[i])) {
+        adjacentCheckpointPairs += 1;
       }
     }
-
-    const start = solution[0];
-    if (checkpoints.get(start) !== 1) return {solutions: 0, limited: false};
-
-    visited[start] = 1;
-    walk(start, 1, 2);
-    return {solutions, limited};
+  
+    const adjacentRatio =
+      adjacentCheckpointPairs / Math.max(1, checkpointIds.length - 1);
+  
+    // These are starting thresholds, not guarantees of difficulty.
+    return (
+      gapVariation < 0.25 ||
+      zones.size < 5 ||
+      adjacentRatio > 0.35
+    );
   }
 
   function cellCenter(id) {
@@ -772,17 +777,20 @@ function makePath() {
     });
   }
 
-function newGame() {
+  function newGame() {
     size = selectedSize;
-    
-    // Remove old size classes and add the new one
     document.body.classList.remove("size-5", "size-6", "size-7");
     document.body.classList.add(`size-${size}`);
-
+    
     status.textContent = t("checking");
-    solution = makePath();
-    makeCheckpoints();
-    const uniqueness = checkUniqueness();
+    
+    let attempts = 0;
+    do {
+      solution = makePath();
+      makeCheckpoints();
+      attempts += 1;
+    } while (isTrivialPuzzle(solution, checkpoints) && attempts < 20);
+    
     playerPath = [];
     dragging = false;
     won = false;
@@ -791,7 +799,7 @@ function newGame() {
     winOverlay.classList.add("hidden");
     render();
     status.textContent = t("move");
-}
+  }
 
   function reset() {
     if (won) return;
@@ -818,9 +826,13 @@ function newGame() {
   }
 
   function visit(id) {
-    if (won || playerPath.length === 0) return;
-
+    if (won || playerPath.length === 0) {
+      return;
+    }
+  
     const existingIndex = playerPath.indexOf(id);
+  
+    // Allow retracing the route to an earlier cell.
     if (existingIndex !== -1) {
       if (existingIndex < playerPath.length - 1) {
         playerPath = playerPath.slice(0, existingIndex + 1);
@@ -829,21 +841,31 @@ function newGame() {
       }
       return;
     }
-
+  
     const last = playerPath[playerPath.length - 1];
-    if (!neighbors(last).includes(id)) return;
-
+    if (!neighbors(last).includes(id)) {
+      return;
+    }
+  
     const label = checkpoints.get(id);
     const visitedLabels = playerPath.reduce(
       (count, cell) => count + (checkpoints.has(cell) ? 1 : 0),
       0
     );
-
+  
     if (label && label !== visitedLabels + 1) {
       status.textContent = t("wrong");
       return;
     }
-
+  
+    // The final numbered hex is also a hexagon, so enter it only after
+    // every other hexagon has been visited.
+    const finalLabel = checkpoints.size;
+    if (label === finalLabel && playerPath.length !== size * size - 1) {
+      status.textContent = t("lastEarly");
+      return;
+    }
+  
     playerPath.push(id);
     status.textContent = t("move");
     render();
