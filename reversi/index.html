@@ -499,6 +499,11 @@ button:disabled {
 </div>
 
 <script>
+const mosaicColors = ["#145f3c","#166a42","#177245","#177245","#177245","#1a7950","#1c7e54"];
+</script>
+<script src="../util/mosaic6.js"></script>
+<script src="../util/mosaic.js"></script>
+<script>
 (function () {
   "use strict";
 
@@ -1878,6 +1883,12 @@ button:disabled {
       mode: elements.modeSelect.value,
       boardVariant: elements.boardSelect.value
     });
+    
+    if (elements.boardSelect.value==="board6"){
+      drawMosaicBackground();
+    } else {
+      drawMosaic();
+    }
 
     hideSetup();
   });
@@ -1894,18 +1905,16 @@ button:disabled {
   elements.languageSelect.value = getInitialLanguage();
   applyTranslations();
   showSetup();
-})();
+  
+  window.addEventListener("resize", () => {
+    if (elements.boardSelect.value==="board6"){
+      drawMosaicBackground();
+    } else {
+      drawMosaic();
+    }
+  });
 
-const mosaicColors = [
-  "#145f3c",
-  "#166a42",
-  "#177245",
-  "#177245",
-  "#177245",
-  "#1a7950",
-  "#1c7e54",
-];
+})();
 </script>
-<script src="../util/mosaic.js"></script>
 </body>
 </html>

@@ -1,0 +1,948 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#240b15">
+<title>Zip Puzzle</title>
+<style>
+/* Default / 5x5 Theme */
+:root {
+  color-scheme: dark;
+  --bg: #240b15; --panel: #38101f; --panel-light: #50182c; 
+  --accent: #e4a3b7; --text: #fff3f6; --muted: #d6b7c1; 
+  --line: #6b3045; --path: #f4b8ca; --board: #2b0d19;
+}
+
+/* 6x6 Theme (Ocean / Blue style) */
+body.size-6 {
+  --bg: #0b1524; --panel: #102638; --panel-light: #183850; 
+  --accent: #a3cbe4; --text: #f3f8ff; --muted: #b7cce6; 
+  --line: #30536b; --path: #b8dcf4; --board: #0d1b2b;
+}
+
+/* 7x7 Theme (Forest / Green style) */
+body.size-7 {
+  --bg: #0b2414; --panel: #10381f; --panel-light: #18502c; 
+  --accent: #a3e4be; --text: #f3fff6; --muted: #b7d6c1; 
+  --line: #306b43; --path: #b8f4ca; --board: #0d2b17;
+}
+* {
+  box-sizing: border-box;
+}
+
+body {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  margin: 0;
+  padding: 14px;
+  background: radial-gradient(ellipse at top, #481629, var(--bg) 70%);
+  color: var(--text);
+  font: 16px/1.45 system-ui, sans-serif;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+#mosaic-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+button {
+  padding: 9px 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-light);
+  color: var(--text);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:hover,
+button:focus-visible {
+  background: var(--line);
+  outline: 2px solid var(--accent);
+}
+
+button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+.app {
+  width: min(100%, 480px);
+  position: relative;
+  z-index: 1;
+}
+
+.board-wrap {
+  position: relative;
+  width: 100%;
+}
+
+#board {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  background: var(--board);
+  box-shadow: 0 16px 40px #12050b99;
+}
+
+.cell {
+  fill: var(--board);
+  stroke: var(--line);
+  stroke-width: 2;
+  cursor: pointer;
+}
+
+.cell:hover {
+  fill: var(--panel);
+}
+
+.cell.visited {
+  fill: var(--panel-light);
+}
+
+.route {
+  fill: none;
+  stroke: var(--path);
+  stroke-width: 17;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.route-dot {
+  fill: var(--path);
+  stroke: var(--board);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.label-bg {
+  fill: var(--board);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+
+.label {
+  fill: var(--accent);
+  font: 700 16px system-ui, sans-serif;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+
+.label-bg.target {
+  fill: var(--accent);
+  stroke: var(--text);
+}
+
+.label.target {
+  fill: var(--bg);
+}
+
+.top-controls,
+.bottom-controls {
+  position: absolute;
+  z-index: 2;
+  left: 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.top-controls {
+  top: 10px;
+  max-width: calc(100% - 24px);
+  flex-direction: column;
+  pointer-events: none;
+}
+
+.top-controls {
+  position: absolute;
+  z-index: 2;
+  top: 10px;
+  left: 12px;
+  width: 50%;
+  max-width: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.top-controls h1,
+#status {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px 5px #16050d;
+  margin: 0 0 8px;
+}
+
+#status {
+  margin: 0;
+  color: var(--muted);
+  font-size: .88rem;
+  line-height: 1.3;
+}
+
+.bottom-controls {
+  position: absolute;
+  z-index: 2;
+  left: auto;
+  right: 12px;
+  bottom: 10px;
+  display: flex;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.bottom-controls button {
+  pointer-events: auto;
+}
+
+.overlay {
+  position: fixed;
+  z-index: 5;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: color-mix(in srgb, var(--bg) 80%, #000);
+}
+
+.dialog {
+  width: min(100%, 420px);
+  padding: 23px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--panel);
+  box-shadow: 0 20px 65px rgba(0, 0, 0, 0.4);
+  text-align: center;
+}
+
+.dialog h2 {
+  margin: 0 0 8px;
+}
+
+.dialog p {
+  color: var(--muted);
+}
+
+.choice-group {
+  margin: 18px 0;
+}
+
+.choice-label {
+  display: block;
+  margin-bottom: 9px;
+  font-weight: 700;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.choices button.selected {
+  border-color: var(--accent);
+  background: var(--panel-light);
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.primary {
+  background: var(--panel-light);
+  border-color: var(--accent);
+}
+
+.hidden {
+  display: none !important;
+}
+
+@media (max-width: 440px) {
+  body {
+    padding: 8px;
+  }
+
+  .top-controls,
+  .bottom-controls {
+    left: 9px;
+  }
+
+  .top-controls {
+    top: 8px;
+    left: 9px;
+    width: 50%;
+    max-width: 50%;
+  }
+
+  .bottom-controls {
+    left: auto;
+    right: 9px;
+    bottom: 8px;
+  }
+
+  .bottom-controls button {
+    padding: 7px 9px;
+    font-size: .86rem;
+  }
+
+  #status {
+    font-size: .78rem;
+  }
+
+  .dialog {
+    padding: 18px;
+  }
+}
+</style>
+</head>
+<body>
+<canvas id="mosaic-bg" aria-hidden="true"></canvas>
+<main class="app">
+  <div class="board-wrap">
+    <svg id="board" role="application" aria-label="Hexagon puzzle board"></svg>
+
+    <div class="top-controls">
+      <h1 id="title"></h1>
+      <p id="status" aria-live="polite"></p>
+    </div>
+
+    <div class="bottom-controls">
+      <button id="resetBtn" type="button"></button>
+      <button id="newBtn" type="button"></button>
+    </div>
+  </div>
+</main>
+
+<section class="overlay" id="startOverlay" aria-modal="true" role="dialog">
+  <div class="dialog">
+    <h2 id="startTitle"></h2>
+    <p id="intro"></p>
+
+    <div class="choice-group">
+      <span class="choice-label" id="sizeLabel"></span>
+      <div class="choices" id="sizeChoices">
+        <button type="button" data-size="5">5 × 5</button>
+        <button type="button" data-size="6">6 × 6</button>
+        <button type="button" data-size="7">7 × 7</button>
+      </div>
+    </div>
+
+    <div class="choice-group">
+      <span class="choice-label" id="languageLabel"></span>
+      <div class="choices" id="languageChoices">
+        <button type="button" data-lang="en">English</button>
+        <button type="button" data-lang="es">Español</button>
+        <button type="button" data-lang="zh">中文</button>
+      </div>
+    </div>
+
+    <div class="dialog-actions">
+      <button class="primary" id="startBtn" type="button"></button>
+    </div>
+  </div>
+</section>
+
+<section class="overlay hidden" id="winOverlay" aria-modal="true" role="dialog">
+  <div class="dialog">
+    <h2 id="winTitle"></h2>
+    <p id="winTime"></p>
+    <div class="dialog-actions">
+      <button class="primary" id="winNewBtn" type="button"></button>
+      <button id="closeBtn" type="button"></button>
+    </div>
+  </div>
+</section>
+
+<script>
+const mosaicRed=["#1d0b15","#240e19","#2b111e","#321523","#391a29"];
+const mosaicBlue=["#263858", "#2c3e60", "#3a4d70", "#1b2945"];
+const mosaicGreen=["#145f3c","#166a42","#177245","#177245","#177245","#1a7950","#1c7e54"];
+let mosaicColors = mosaicRed;
+</script>
+<script src="../util/mosaic6.js"></script>
+<script>
+(() => {
+  "use strict";
+
+  const copy = {
+    en: {
+      title: "Zip",
+      intro: "Choose a board size and language.",
+      size: "Board size",
+      language: "Language",
+      start: "Start game",
+      reset: "Reset",
+      newGame: "New game",
+      move: "Draw one continuous path from 1 through every hexagon to {end}.",
+      wrong: "Visit the numbered hexes in order.",
+      win: "Puzzle complete!",
+      time: "Completed in {n} seconds.",
+      close: "Close",
+      checking: "Preparing puzzle…"
+    },
+    es: {
+      title: "Zip",
+      intro: "Elige el tamaño del tablero y el idioma.",
+      size: "Tamaño del tablero",
+      language: "Idioma",
+      start: "Empezar",
+      reset: "Reiniciar",
+      newGame: "Nueva partida",
+      move: "Traza un único camino continuo desde el 1, pasando por todos los hexágonos, hasta el {end}.",
+      wrong: "Visita los hexágonos numerados en orden.",
+      win: "¡Puzle completado!",
+      time: "Completado en {n} segundos.",
+      close: "Cerrar",
+      checking: "Preparando el puzle…"
+    },
+    zh: {
+      title: "一筆過",
+      intro: "選擇棋盤大小及語言。",
+      size: "棋盤大小",
+      language: "語言",
+      start: "開始遊戲",
+      reset: "重設",
+      newGame: "開新局",
+      move: "畫一條連續嘅路線，由 1 開始，經過晒每個六角格，去到 {end} 為止。",
+      wrong: "請按順序經過有數字的六角格。",
+      win: "過關！",
+      time: "用咗 {n} 秒完成。",
+      close: "關閉",
+      checking: "正在準備謎題…"
+    }
+  };
+
+  const svgNS = "http://www.w3.org/2000/svg";
+  const board = document.getElementById("board");
+  const status = document.getElementById("status");
+  const startOverlay = document.getElementById("startOverlay");
+  const winOverlay = document.getElementById("winOverlay");
+
+  let lang = "en";
+  let size = 5;
+  let selectedSize = 5;
+  let solution = [];
+  let checkpoints = new Map();
+  let playerPath = [];
+  let dragging = false;
+  let won = false;
+  let startedAt = 0;
+  let geometry;
+
+  const t = key => {
+    const endNumber = size === 5 ? 8 : size === 6 ? 16 : 24;
+    return copy[lang][key].replaceAll("{end}", endNumber);
+  };
+  const idAt = (row, col) => row * size + col;
+  const coords = id => [Math.floor(id / size), id % size];
+
+  function neighbors(id) {
+    const [r, c] = coords(id);
+  
+    return [
+      [r - 1, c],
+      [r + 1, c],
+      [r, c - 1],
+      [r, c + 1],
+      [r - 1, c - 1],
+      [r + 1, c + 1]
+    ]
+      .filter(([row, col]) =>
+        row >= 0 && row < size && col >= 0 && col < size
+      )
+      .map(([row, col]) => idAt(row, col));
+  }
+
+  function shuffled(items) {
+    const result = [...items];
+  
+    for (let i = result.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [result[i], result[j]] = [result[j], result[i]];
+    }
+  
+    return result;
+  }
+
+function shuffled(items) {
+  const result = [...items];
+
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+
+  return result;
+}
+
+function makePath() {
+  const total = size * size;
+  const maxAttempts = 40;
+  const nodeLimitPerAttempt = 500000;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const start = Math.floor(Math.random() * total);
+    const path = [start];
+    const used = new Uint8Array(total);
+    used[start] = 1;
+    let nodes = 0;
+
+    function search(current) {
+      if (path.length === total) return true;
+      if (++nodes > nodeLimitPerAttempt) return false;
+
+      const options = neighbors(current)
+        .filter(id => !used[id])
+        .map(id => ({
+          id,
+          onward: neighbors(id).filter(next => !used[next]).length,
+          tie: Math.random()
+        }))
+        // Try less-connected next cells first; randomize equal choices.
+        .sort((a, b) => a.onward - b.onward || a.tie - b.tie);
+
+      for (const {id: next} of options) {
+        used[next] = 1;
+        path.push(next);
+
+        if (search(next)) return true;
+
+        path.pop();
+        used[next] = 0;
+        if (nodes > nodeLimitPerAttempt) return false;
+      }
+
+      return false;
+    }
+
+    if (search(start)) return path;
+  }
+
+  // Fallback: a valid row-wise snake, randomly reflected.
+  const path = [];
+
+  for (let row = 0; row < size; row++) {
+    const columns = Array.from({length: size}, (_, col) => col);
+    if (row % 2) columns.reverse();
+
+    for (const col of columns) {
+      path.push(idAt(row, col));
+    }
+  }
+
+  const reflectRows = Math.random() < 0.5;
+  const reflectCols = Math.random() < 0.5;
+
+  return path.map(id => {
+    let [row, col] = coords(id);
+    if (reflectRows) row = size - 1 - row;
+    if (reflectCols) col = size - 1 - col;
+    return idAt(row, col);
+  });
+}
+
+  function checkpointCount() {
+    return size === 5 ? 8 : size === 6 ? 16 : 24;
+  }
+
+  // Random internal route positions; endpoints always remain numbered.
+  function makeCheckpoints() {
+    const count = checkpointCount();
+    const indices = [0, solution.length - 1];
+    const candidates = Array.from(
+      {length: solution.length - 2},
+      (_, index) => index + 1
+    ).sort(() => Math.random() - 0.5);
+
+    while (indices.length < count) indices.push(candidates.pop());
+    indices.sort((a, b) => a - b);
+
+    checkpoints = new Map(
+      indices.map((routeIndex, index) => [solution[routeIndex], index + 1])
+    );
+  }
+
+  // Search for a second route consistent with the numbered checkpoints.
+  // A single found route is not proof of uniqueness if the node limit is hit.
+  function checkUniqueness(maxNodes = 320000) {
+    const total = size * size;
+    const visited = new Uint8Array(total);
+    let nodes = 0;
+    let solutions = 0;
+    let limited = false;
+
+    function walk(current, step, nextLabel) {
+      if (solutions >= 2) return;
+      if (++nodes > maxNodes) {
+        limited = true;
+        return;
+      }
+
+      if (step === total) {
+        if (nextLabel === checkpoints.size + 1) solutions++;
+        return;
+      }
+
+      for (const next of neighbors(current)) {
+        if (visited[next]) continue;
+
+        const label = checkpoints.get(next);
+        if (label && label !== nextLabel) continue;
+
+        visited[next] = 1;
+        walk(next, step + 1, label ? nextLabel + 1 : nextLabel);
+        visited[next] = 0;
+
+        if (solutions >= 2 || limited) return;
+      }
+    }
+
+    const start = solution[0];
+    if (checkpoints.get(start) !== 1) return {solutions: 0, limited: false};
+
+    visited[start] = 1;
+    walk(start, 1, 2);
+    return {solutions, limited};
+  }
+
+  function cellCenter(id) {
+    const [row, col] = coords(id);
+    const {radius, hexH, marginX, marginY} = geometry;
+
+    return {
+      x: marginX + radius + col * radius * 1.5,
+      y: marginY + row * hexH - col * hexH / 2
+    };
+  }
+
+  function hexPoints(cx, cy, radius) {
+    const points = [];
+    for (let index = 0; index < 6; index++) {
+      const angle = Math.PI / 3 * index;
+      points.push(
+        `${cx + radius * Math.cos(angle)},${cy + radius * Math.sin(angle)}`
+      );
+    }
+    return points.join(" ");
+  }
+
+  function buildGeometry() {
+    const radius = 40;
+    const hexH = Math.sqrt(3) * radius;
+    const margin = 16;
+
+    // The extra half-column height offsets the rightmost cells upward.
+    const marginX = margin + 2;
+    const marginY = margin + hexH / 2 + (size - 1) * hexH / 2;
+    const width = marginX * 2 + radius * 2 + (size - 1) * radius * 1.5;
+    const height = margin * 2 + hexH + (size - 1) * hexH * 1.5;
+
+    geometry = {radius, hexH, marginX, marginY, width, height};
+    board.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    board.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    board.style.aspectRatio = `${width} / ${height}`;
+  }
+
+  function render() {
+    buildGeometry();
+    board.replaceChildren();
+  
+    const nextTarget =
+      1 + playerPath.filter(id => checkpoints.has(id)).length;
+  
+    for (let id = 0; id < size * size; id++) {
+      const center = cellCenter(id);
+  
+      const polygon = document.createElementNS(svgNS, "polygon");
+      polygon.setAttribute(
+        "class",
+        `cell${playerPath.includes(id) ? " visited" : ""}`
+      );
+      polygon.setAttribute(
+        "points",
+        hexPoints(center.x, center.y, geometry.radius - 1)
+      );
+      polygon.dataset.id = id;
+      board.append(polygon);
+  
+      const label = checkpoints.get(id);
+      if (label) {
+        const isNextTarget = label === nextTarget;
+  
+        const circle = document.createElementNS(svgNS, "circle");
+        circle.setAttribute(
+          "class",
+          `label-bg${isNextTarget ? " target" : ""}`
+        );
+        circle.setAttribute("cx", center.x);
+        circle.setAttribute("cy", center.y);
+        circle.setAttribute("r", 14);
+        board.append(circle);
+  
+        const text = document.createElementNS(svgNS, "text");
+        text.setAttribute(
+          "class",
+          `label${isNextTarget ? " target" : ""}`
+        );
+        text.setAttribute("x", center.x);
+        text.setAttribute("y", center.y);
+        text.textContent = label;
+        board.append(text);
+      }
+    }
+  
+    if (playerPath.length > 1) {
+      const points = playerPath.map(id => {
+        const {x, y} = cellCenter(id);
+        return `${x},${y}`;
+      }).join(" ");
+  
+      const line = document.createElementNS(svgNS, "polyline");
+      line.setAttribute("class", "route");
+      line.setAttribute("points", points);
+      board.append(line);
+    }
+  
+    for (const id of playerPath) {
+      const {x, y} = cellCenter(id);
+      const dot = document.createElementNS(svgNS, "circle");
+      dot.setAttribute("class", "route-dot");
+      dot.setAttribute("cx", x);
+      dot.setAttribute("cy", y);
+      dot.setAttribute("r", 5);
+      board.append(dot);
+    }
+  }
+
+  function updateText() {
+    document.documentElement.lang =
+      lang === "zh" ? "zh-HK" : lang === "es" ? "es-ES" : "en-GB";
+
+    document.title = t("title");
+    document.getElementById("title").textContent = t("title");
+    document.getElementById("startTitle").textContent = t("title");
+    document.getElementById("intro").textContent = t("intro");
+    document.getElementById("sizeLabel").textContent = t("size");
+    document.getElementById("languageLabel").textContent = t("language");
+    document.getElementById("startBtn").textContent = t("start");
+    document.getElementById("resetBtn").textContent = t("reset");
+    document.getElementById("newBtn").textContent = t("newGame");
+    document.getElementById("winTitle").textContent = t("win");
+    document.getElementById("winNewBtn").textContent = t("newGame");
+    document.getElementById("closeBtn").textContent = t("close");
+  }
+
+  function showStart() {
+    winOverlay.classList.add("hidden");
+    startOverlay.classList.remove("hidden");
+
+    document.querySelectorAll("#sizeChoices button").forEach(button => {
+      button.classList.toggle(
+        "selected",
+        Number(button.dataset.size) === selectedSize
+      );
+    });
+
+    document.querySelectorAll("#languageChoices button").forEach(button => {
+      button.classList.toggle("selected", button.dataset.lang === lang);
+    });
+  }
+
+function newGame() {
+    size = selectedSize;
+    
+    // Remove old size classes and add the new one
+    document.body.classList.remove("size-5", "size-6", "size-7");
+    document.body.classList.add(`size-${size}`);
+
+    status.textContent = t("checking");
+    solution = makePath();
+    makeCheckpoints();
+    const uniqueness = checkUniqueness();
+    playerPath = [];
+    dragging = false;
+    won = false;
+    startedAt = Date.now();
+    startOverlay.classList.add("hidden");
+    winOverlay.classList.add("hidden");
+    render();
+    status.textContent = t("move");
+}
+
+  function reset() {
+    if (won) return;
+    playerPath = [];
+    dragging = false;
+    status.textContent = t("move");
+    render();
+  }
+
+  function finishIfComplete() {
+    if (playerPath.length !== size * size) return;
+
+    if (playerPath[playerPath.length - 1] !== solution[solution.length - 1]) {
+      status.textContent = t("wrong");
+      return;
+    }
+
+    won = true;
+    dragging = false;
+    const seconds = Math.floor((Date.now() - startedAt) / 1000);
+    document.getElementById("winTime").textContent =
+      t("time").replace("{n}", seconds);
+    winOverlay.classList.remove("hidden");
+  }
+
+  function visit(id) {
+    if (won || playerPath.length === 0) return;
+
+    const existingIndex = playerPath.indexOf(id);
+    if (existingIndex !== -1) {
+      if (existingIndex < playerPath.length - 1) {
+        playerPath = playerPath.slice(0, existingIndex + 1);
+        status.textContent = t("move");
+        render();
+      }
+      return;
+    }
+
+    const last = playerPath[playerPath.length - 1];
+    if (!neighbors(last).includes(id)) return;
+
+    const label = checkpoints.get(id);
+    const visitedLabels = playerPath.reduce(
+      (count, cell) => count + (checkpoints.has(cell) ? 1 : 0),
+      0
+    );
+
+    if (label && label !== visitedLabels + 1) {
+      status.textContent = t("wrong");
+      return;
+    }
+
+    playerPath.push(id);
+    status.textContent = t("move");
+    render();
+    finishIfComplete();
+  }
+
+  function eventCell(event) {
+    const target = event.target.closest("[data-id]");
+    return target ? Number(target.dataset.id) : null;
+  }
+
+  board.addEventListener("pointerdown", event => {
+    const id = eventCell(event);
+    if (id === null || won) return;
+
+    if (playerPath.length === 0) {
+      if (id !== solution[0]) return;
+      playerPath = [id];
+      status.textContent = t("move");
+      render();
+    } else {
+      const alreadyInPath = playerPath.includes(id);
+      const nextCell = neighbors(playerPath[playerPath.length - 1]).includes(id);
+      if (!alreadyInPath && !nextCell) return;
+      visit(id);
+    }
+
+    dragging = true;
+    board.setPointerCapture?.(event.pointerId);
+  });
+
+  board.addEventListener("pointermove", event => {
+    if (!dragging || won) return;
+
+    const element = document.elementFromPoint(event.clientX, event.clientY);
+    const target = element?.closest("#board [data-id]");
+    if (target) visit(Number(target.dataset.id));
+  });
+
+  board.addEventListener("pointerup", () => {
+    dragging = false;
+  });
+
+  board.addEventListener("pointercancel", () => {
+    dragging = false;
+  });
+
+  board.addEventListener("click", event => {
+    if (dragging || won) return;
+
+    const id = eventCell(event);
+    if (id === null) return;
+
+    if (playerPath.length === 0) {
+      if (id === solution[0]) {
+        playerPath = [id];
+        status.textContent = t("move");
+        render();
+      }
+      return;
+    }
+
+    visit(id);
+  });
+
+  document.getElementById("sizeChoices").addEventListener("click", event => {
+    if (event.target.dataset.size) {
+      selectedSize = Number(event.target.dataset.size);
+      if (selectedSize==7){
+        mosaicColors=mosaicGreen;
+      }else if (selectedSize==6){
+        mosaicColors=mosaicBlue;
+      } else {
+        mosaicColors=mosaicRed;
+      }
+      drawMosaicBackground();
+      showStart();
+    }
+  });
+
+  document.getElementById("languageChoices").addEventListener("click", event => {
+    if (event.target.dataset.lang) {
+      lang = event.target.dataset.lang;
+      updateText();
+      showStart();
+    }
+  });
+
+  document.getElementById("startBtn").addEventListener("click", newGame);
+  document.getElementById("resetBtn").addEventListener("click", reset);
+  document.getElementById("newBtn").addEventListener("click", showStart);
+  document.getElementById("winNewBtn").addEventListener("click", showStart);
+  document.getElementById("closeBtn").addEventListener("click", () => {
+    winOverlay.classList.add("hidden");
+  });
+
+  updateText();
+  showStart();
+})();
+</script>
+</body>
+</html>

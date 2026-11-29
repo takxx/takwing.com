@@ -1,354 +1,364 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Bingo Ball Draw</title>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Bingo Ball Draw</title>
 
-  <style>
-    :root {
-      --casino-green: #075b38;
-      --gold: #f6c453;
-      --b-color: #d83b3b;
-      --i-color: #db961d;
-      --n-color: #188aca;
-      --g-color: #35933b;
-      --o-color: #8a4fc7;
-    }
+<style>
+:root {
+  --casino-green: #075b38;
+  --gold: #f6c453;
+  --b-color: #d83b3b;
+  --i-color: #db961d;
+  --n-color: #188aca;
+  --g-color: #35933b;
+  --o-color: #8a4fc7;
+}
 
-    * {
-      box-sizing: border-box;
-    }
+* {
+  box-sizing: border-box;
+}
 
-    html,
-    body {
-      width: 100%;
-      height: 100%;
-      margin: 0;
-    }
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
 
-    body {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      overflow: hidden;
-      padding: 2vh 2vw;
-      color: white;
-      font-family: Arial, Helvetica, sans-serif;
-      background:
-        radial-gradient(circle at center, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
-        linear-gradient(135deg, #087044, var(--casino-green), #034227);
-      background-size: 18px 18px, cover;
-    }
+body {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+  padding: 2vh 2vw;
+  color: white;
+  font-family: Arial, Helvetica, sans-serif;
+  background:var(--casino-green);
+  background-size: 18px 18px, cover;
+}
 
-    .game {
-      display: grid;
-      grid-template-areas:
-        "board board"
-        "draw controls";
-      grid-template-rows: auto 1fr;
-      grid-template-columns: 1fr auto;
-      gap: clamp(10px, 2vh, 18px);
-      width: min(1200px, 96vw);
-      height: min(94vh, 675px);
-      min-height: 440px;
-      padding: clamp(14px, 2vw, 26px);
-      overflow: hidden;
-      border: 3px solid var(--gold);
-      border-radius: 22px;
-      background: rgba(2, 48, 29, 0.88);
-      box-shadow:
-        0 20px 50px rgba(0, 0, 0, 0.45),
-        inset 0 0 25px rgba(255, 255, 255, 0.05);
-    }
+#mosaic-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
 
-    .number-board {
-      grid-area: board;
-      display: grid;
-      grid-template-columns: repeat(15, 1fr);
-      gap: 4px;
-      width: 100%;
-      padding: 8px;
-      border: 2px solid var(--gold);
-      border-radius: 12px;
-      background: rgba(0, 0, 0, 0.25);
-    }
+.game {
+  display: grid;
+  grid-template-areas:
+    "board board"
+    "draw controls";
+  grid-template-rows: auto 1fr;
+  grid-template-columns: 1fr auto;
+  gap: clamp(10px, 2vh, 18px);
+  width: min(1200px, 96vw);
+  height: min(94vh, 675px);
+  min-height: 440px;
+  padding: clamp(14px, 2vw, 26px);
+  overflow: hidden;
+  border: 3px solid var(--gold);
+  border-radius: 22px;
+  background: rgba(2, 48, 29, 0.88);
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.45),
+    inset 0 0 25px rgba(255, 255, 255, 0.05);
+  position: relative;
+  z-index: 1;
+}
 
-    .number {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      aspect-ratio: 1.4 / 1;
-      border-radius: 5px;
-      color: #16452d;
-      background: #e9ead7;
-      font-size: clamp(0.55rem, 1.35vw, 0.95rem);
-      font-weight: bold;
-      transition: background-color 0.25s ease, transform 0.25s ease;
-    }
+.number-board {
+  grid-area: board;
+  display: grid;
+  grid-template-columns: repeat(15, 1fr);
+  gap: 4px;
+  width: 100%;
+  padding: 8px;
+  border: 2px solid var(--gold);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.25);
+}
 
-    .number.drawn {
-      color: white;
-      transform: scale(1.08);
-      box-shadow: 0 0 9px rgba(255, 255, 255, 0.65);
-    }
+.number {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  aspect-ratio: 1.4 / 1;
+  border-radius: 5px;
+  color: #16452d;
+  background: #e9ead7;
+  font-size: clamp(0.55rem, 1.35vw, 0.95rem);
+  font-weight: bold;
+  transition: background-color 0.25s ease, transform 0.25s ease;
+}
 
-    .number.drawn.b { background: var(--b-color); }
-    .number.drawn.i { background: var(--i-color); }
-    .number.drawn.n { background: var(--n-color); }
-    .number.drawn.g { background: var(--g-color); }
-    .number.drawn.o { background: var(--o-color); }
+.number.drawn {
+  color: white;
+  transform: scale(1.08);
+  box-shadow: 0 0 9px rgba(255, 255, 255, 0.65);
+}
 
-    .draw-area {
-      grid-area: draw;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      min-height: 0;
-      overflow: hidden;
-    }
+.number.drawn.b { background: var(--b-color); }
+.number.drawn.i { background: var(--i-color); }
+.number.drawn.n { background: var(--n-color); }
+.number.drawn.g { background: var(--g-color); }
+.number.drawn.o { background: var(--o-color); }
 
-    .ball-wrapper {
-      position: relative;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      width: clamp(210px, 33vh, 330px);
-      aspect-ratio: 1;
-    }
+.draw-area {
+  grid-area: draw;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 0;
+  overflow: hidden;
+}
 
-    .ball {
-      position: relative;
-      z-index: 1;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      width: 100%;
-      aspect-ratio: 1;
-      border-radius: 50%;
-      color: white;
-      background: var(--ball-color, #777);
-      box-shadow:
-        inset -20px -22px 28px rgba(0, 0, 0, 0.38),
-        inset 18px 15px 24px rgba(255, 255, 255, 0.35),
-        0 22px 15px rgba(0, 0, 0, 0.35);
-    }
-    .ball-number {
-      position: relative;
-      z-index: 1;
-      width: 52%;
-      aspect-ratio: 1;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      border-radius: 50%;
-      color: #222;
-      background: rgba(255, 255, 255, 0.92);
-      font-size: clamp(2.2rem, 7vh, 5rem);
-      font-weight: bold;
-      box-shadow:
-        inset 3px 4px 7px rgba(255, 255, 255, 0.8),
-        inset -4px -5px 8px rgba(0, 0, 0, 0.22);
-    }
+.ball-wrapper {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: clamp(210px, 33vh, 330px);
+  aspect-ratio: 1;
+}
 
-    .ball::after {
-      position: absolute;
-      inset: 8%;
-      border: 2px solid rgba(255, 255, 255, 0.22);
-      border-radius: 50%;
-      content: "";
-      pointer-events: none;
-    }
+.ball {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: white;
+  background: var(--ball-color, #777);
+  box-shadow:
+    inset -20px -22px 28px rgba(0, 0, 0, 0.38),
+    inset 18px 15px 24px rgba(255, 255, 255, 0.35),
+    0 22px 15px rgba(0, 0, 0, 0.35);
+}
+.ball-number {
+  position: relative;
+  z-index: 1;
+  width: 52%;
+  aspect-ratio: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: 50%;
+  color: #222;
+  background: rgba(255, 255, 255, 0.92);
+  font-size: clamp(2.2rem, 7vh, 5rem);
+  font-weight: bold;
+  box-shadow:
+    inset 3px 4px 7px rgba(255, 255, 255, 0.8),
+    inset -4px -5px 8px rgba(0, 0, 0, 0.22);
+}
 
-    .ball.b { --ball-color: var(--b-color); }
-    .ball.i { --ball-color: var(--i-color); }
-    .ball.n { --ball-color: var(--n-color); }
-    .ball.g { --ball-color: var(--g-color); }
-    .ball.o { --ball-color: var(--o-color); }
+.ball::after {
+  position: absolute;
+  inset: 8%;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  border-radius: 50%;
+  content: "";
+  pointer-events: none;
+}
 
-    /* The wrapper and reflection translate together; the ball rotates separately. */
-    .ball-wrapper.animate {
-      animation: moveBall 1s cubic-bezier(0.22, 0.61, 0.36, 1);
-    }
+.ball.b { --ball-color: var(--b-color); }
+.ball.i { --ball-color: var(--i-color); }
+.ball.n { --ball-color: var(--n-color); }
+.ball.g { --ball-color: var(--g-color); }
+.ball.o { --ball-color: var(--o-color); }
 
-    .ball.animate {
-      animation: spinBall 1s cubic-bezier(0.22, 0.61, 0.36, 1);
-    }
+/* The wrapper and reflection translate together; the ball rotates separately. */
+.ball-wrapper.animate {
+  animation: moveBall 1s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
 
-    .ball-reflection {
-      position: absolute;
-      z-index: 2;
-      top: 10%;
-      left: 18%;
-      width: 26%;
-      height: 18%;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.7);
-      filter: blur(5px);
-      transform: rotate(-35deg);
-      pointer-events: none;
-    }
+.ball.animate {
+  animation: spinBall 1s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
 
-    @keyframes moveBall {
-      0% {
-        opacity: 0;
-        transform: translateX(-80vw);
-      }
-      15% {
-        opacity: 1;
-      }
-      85% {
-        transform: translateX(2vw);
-      }
-      100% {
-        opacity: 1;
-        transform: translateX(0);
-      }
-    }
+.ball-reflection {
+  position: absolute;
+  z-index: 2;
+  top: 10%;
+  left: 18%;
+  width: 26%;
+  height: 18%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.7);
+  filter: blur(5px);
+  transform: rotate(-35deg);
+  pointer-events: none;
+}
 
-    @keyframes spinBall {
-      0% { transform: rotate(-540deg); }
-      85% { transform: rotate(30deg); }
-      100% { transform: rotate(0); }
-    }
+@keyframes moveBall {
+  0% {
+    opacity: 0;
+    transform: translateX(-80vw);
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    transform: translateX(2vw);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
 
-    .controls-panel {
-      grid-area: controls;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: flex-end;
-      gap: 16px;
-      min-width: 160px;
-      padding-left: 20px;
-    }
+@keyframes spinBall {
+  0% { transform: rotate(-540deg); }
+  85% { transform: rotate(30deg); }
+  100% { transform: rotate(0); }
+}
 
-    .ball-label {
-      color: var(--gold);
-      font-size: clamp(3rem, 7vw, 5.6rem);
-      font-weight: bold;
-      letter-spacing: 2px;
-      text-align: center;
-      opacity: 1;
-      transition: opacity 0.3s ease;
-    }
+.controls-panel {
+  grid-area: controls;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 16px;
+  min-width: 160px;
+  padding-left: 20px;
+}
 
-    .ball-label.hidden {
-      opacity: 0;
-      transition: none;
-    }
+.ball-label {
+  color: var(--gold);
+  font-size: clamp(3rem, 7vw, 5.6rem);
+  font-weight: bold;
+  letter-spacing: 2px;
+  text-align: center;
+  opacity: 1;
+  transition: opacity 0.3s ease;
+}
 
-    .status {
-      min-height: 1.2rem;
-      color: var(--gold);
-      font-size: 0.95rem;
-      font-weight: bold;
-      text-align: right;
-    }
+.ball-label.hidden {
+  opacity: 0;
+  transition: none;
+}
 
-    .buttons {
-      display: flex;
-      gap: 12px;
-    }
+.status {
+  min-height: 1.2rem;
+  color: var(--gold);
+  font-size: 0.95rem;
+  font-weight: bold;
+  text-align: right;
+}
 
-    button {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      width: 58px;
-      height: 58px;
-      padding: 0;
-      border: 2px solid var(--gold);
-      border-radius: 50%;
-      color: #173d2b;
-      background: var(--gold);
-      font-size: 1.5rem;
-      line-height: 1;
-      cursor: pointer;
-      transition: background-color 0.15s ease, transform 0.15s ease;
-    }
+.buttons {
+  display: flex;
+  gap: 12px;
+}
 
-    button:hover {
-      background: #ffe08a;
-      transform: translateY(-2px);
-    }
+button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 58px;
+  height: 58px;
+  padding: 0;
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+  color: #173d2b;
+  background: var(--gold);
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
 
-    button:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-      transform: none;
-    }
+button:hover {
+  background: #ffe08a;
+  transform: translateY(-2px);
+}
 
-    button.secondary {
-      color: white;
-      background: transparent;
-    }
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
 
-    button.secondary:hover {
-      color: #173d2b;
-      background: var(--gold);
-    }
+button.secondary {
+  color: white;
+  background: transparent;
+}
 
-    @media (max-width: 800px) {
-      body {
-        padding: 1vh 1vw;
-      }
+button.secondary:hover {
+  color: #173d2b;
+  background: var(--gold);
+}
 
-      .game {
-        grid-template-areas:
-          "board"
-          "draw"
-          "controls";
-        grid-template-rows: auto auto auto;
-        grid-template-columns: 1fr;
-        gap: 10px;
-        width: 99vw;
-        height: 98vh;
-        padding: 12px 10px;
-        overflow-y: auto;
-      }
+@media (max-width: 800px) {
+  body {
+    padding: 1vh 1vw;
+  }
 
-      .number-board {
-        gap: 2px;
-        padding: 5px;
-      }
+  .game {
+    grid-template-areas:
+      "board"
+      "draw"
+      "controls";
+    grid-template-rows: auto auto auto;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    width: 99vw;
+    height: 98vh;
+    padding: 12px 10px;
+    overflow-y: auto;
+  }
 
-      .ball-wrapper {
-        width: min(25vh, 160px);
-      }
+  .number-board {
+    gap: 2px;
+    padding: 5px;
+  }
 
-      .controls-panel {
-        flex-direction: row;
-        justify-content: space-between;
-        align-items: center;
-        min-width: 0;
-        padding: 12px 0 0;
-        border-top: 2px dashed rgba(246, 196, 83, 0.3);
-      }
+  .ball-wrapper {
+    width: min(25vh, 160px);
+  }
 
-      .ball-label {
-        font-size: clamp(2rem, 8vw, 4rem);
-      }
+  .controls-panel {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    min-width: 0;
+    padding: 12px 0 0;
+    border-top: 2px dashed rgba(246, 196, 83, 0.3);
+  }
 
-      .status {
-        text-align: left;
-      }
-    }
+  .ball-label {
+    font-size: clamp(2rem, 8vw, 4rem);
+  }
 
-    @media (prefers-reduced-motion: reduce) {
-      *,
-      *::before,
-      *::after {
-        scroll-behavior: auto !important;
-        animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
-      }
-    }
-  </style>
+  .status {
+    text-align: left;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+</style>
 </head>
 
 <body>
+  <canvas id="mosaic-bg" aria-hidden="true"></canvas>
   <main class="game">
     <section
       id="numberBoard"
@@ -494,6 +504,16 @@
 
     createNumberBoard();
     startNewGame();
-  </script>
+    const mosaicColors = [
+      "#145f3c",
+      "#166a42",
+      "#177245",
+      "#177245",
+      "#177245",
+      "#1a7950",
+      "#1c7e54",
+    ];
+    </script>
+    <script src="../../util/mosaic.js"></script>
 </body>
 </html>
