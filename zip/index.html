@@ -6,22 +6,17 @@
 <meta name="theme-color" content="#240b15">
 <title>Zip Puzzle</title>
 <style>
-/* Default / 5x5 Theme */
 :root {
   color-scheme: dark;
   --bg: #240b15; --panel: #38101f; --panel-light: #50182c; 
   --accent: #e4a3b7; --text: #fff3f6; --muted: #d6b7c1; 
   --line: #6b3045; --path: #f4b8ca; --board: #2b0d19;
 }
-
-/* 6x6 Theme (Ocean / Blue style) */
 body.size-6 {
   --bg: #0b1524; --panel: #102638; --panel-light: #183850; 
   --accent: #a3cbe4; --text: #f3f8ff; --muted: #b7cce6; 
   --line: #30536b; --path: #b8dcf4; --board: #0d1b2b;
 }
-
-/* 7x7 Theme (Forest / Green style) */
 body.size-7 {
   --bg: #0b2414; --panel: #10381f; --panel-light: #18502c; 
   --accent: #a3e4be; --text: #f3fff6; --muted: #b7d6c1; 
@@ -445,7 +440,7 @@ const copy = {
   const startOverlay = document.getElementById("startOverlay");
   const winOverlay = document.getElementById("winOverlay");
 
-  let lang = "en";
+  let lang = chooseInitialLanguage();
   let size = 5;
   let selectedSize = 5;
   let solution = [];
@@ -491,82 +486,104 @@ const copy = {
     return result;
   }
 
-function shuffled(items) {
-  const result = [...items];
+  function chooseInitialLanguage() {
+    const query = new URLSearchParams(location.search).get("lang");
+    if (["en", "es", "zh"].includes(query)) return query;
 
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [result[i], result[j]] = [result[j], result[i]];
+    try {
+      const saved = localStorage.getItem(STORAGE_LANGUAGE);
+      if (["en", "es", "zh"].includes(saved)) return saved;
+    } catch (_) {}
+
+    const prefs = navigator.languages?.length
+      ? navigator.languages
+      : [navigator.language || "en"];
+
+    for (const pref of prefs) {
+      const tag = pref.toLowerCase();
+      if (tag.startsWith("zh")) return "zh";
+      if (tag.startsWith("es")) return "es";
+      if (tag.startsWith("en")) return "en";
+    }
+    return "en";
   }
 
-  return result;
-}
-
-function makePath() {
-  const total = size * size;
-  const maxAttempts = 40;
-  const nodeLimitPerAttempt = 500000;
-
-  for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    const start = Math.floor(Math.random() * total);
-    const path = [start];
-    const used = new Uint8Array(total);
-    used[start] = 1;
-    let nodes = 0;
-
-    function search(current) {
-      if (path.length === total) return true;
-      if (++nodes > nodeLimitPerAttempt) return false;
-
-      const options = neighbors(current)
-        .filter(id => !used[id])
-        .map(id => ({
-          id,
-          onward: neighbors(id).filter(next => !used[next]).length,
-          tie: Math.random()
-        }))
-        // Try less-connected next cells first; randomize equal choices.
-        .sort((a, b) => a.onward - b.onward || a.tie - b.tie);
-
-      for (const {id: next} of options) {
-        used[next] = 1;
-        path.push(next);
-
-        if (search(next)) return true;
-
-        path.pop();
-        used[next] = 0;
-        if (nodes > nodeLimitPerAttempt) return false;
+  function shuffled(items) {
+    const result = [...items];
+  
+    for (let i = result.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [result[i], result[j]] = [result[j], result[i]];
+    }
+  
+    return result;
+  }
+  
+  function makePath() {
+    const total = size * size;
+    const maxAttempts = 40;
+    const nodeLimitPerAttempt = 500000;
+  
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const start = Math.floor(Math.random() * total);
+      const path = [start];
+      const used = new Uint8Array(total);
+      used[start] = 1;
+      let nodes = 0;
+  
+      function search(current) {
+        if (path.length === total) return true;
+        if (++nodes > nodeLimitPerAttempt) return false;
+  
+        const options = neighbors(current)
+          .filter(id => !used[id])
+          .map(id => ({
+            id,
+            onward: neighbors(id).filter(next => !used[next]).length,
+            tie: Math.random()
+          }))
+          // Try less-connected next cells first; randomize equal choices.
+          .sort((a, b) => a.onward - b.onward || a.tie - b.tie);
+  
+        for (const {id: next} of options) {
+          used[next] = 1;
+          path.push(next);
+  
+          if (search(next)) return true;
+  
+          path.pop();
+          used[next] = 0;
+          if (nodes > nodeLimitPerAttempt) return false;
+        }
+  
+        return false;
       }
-
-      return false;
+  
+      if (search(start)) return path;
     }
-
-    if (search(start)) return path;
-  }
-
-  // Fallback: a valid row-wise snake, randomly reflected.
-  const path = [];
-
-  for (let row = 0; row < size; row++) {
-    const columns = Array.from({length: size}, (_, col) => col);
-    if (row % 2) columns.reverse();
-
-    for (const col of columns) {
-      path.push(idAt(row, col));
+  
+    // Fallback: a valid row-wise snake, randomly reflected.
+    const path = [];
+  
+    for (let row = 0; row < size; row++) {
+      const columns = Array.from({length: size}, (_, col) => col);
+      if (row % 2) columns.reverse();
+  
+      for (const col of columns) {
+        path.push(idAt(row, col));
+      }
     }
+  
+    const reflectRows = Math.random() < 0.5;
+    const reflectCols = Math.random() < 0.5;
+  
+    return path.map(id => {
+      let [row, col] = coords(id);
+      if (reflectRows) row = size - 1 - row;
+      if (reflectCols) col = size - 1 - col;
+      return idAt(row, col);
+    });
   }
-
-  const reflectRows = Math.random() < 0.5;
-  const reflectCols = Math.random() < 0.5;
-
-  return path.map(id => {
-    let [row, col] = coords(id);
-    if (reflectRows) row = size - 1 - row;
-    if (reflectCols) col = size - 1 - col;
-    return idAt(row, col);
-  });
-}
 
   function checkpointCount() {
     return size === 5 ? 8 : size === 6 ? 16 : 24;
