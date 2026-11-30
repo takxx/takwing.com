@@ -819,7 +819,7 @@ const copy = {
   }
 
   function reset() {
-    if (won) return;
+    if (won) { won = false; }
     playerPath = [];
     dragging = false;
     status.textContent = t("move");
@@ -844,18 +844,6 @@ const copy = {
 
   function visit(id) {
     if (won || playerPath.length === 0) {
-      return;
-    }
-  
-    const existingIndex = playerPath.indexOf(id);
-  
-    // Allow retracing the route to an earlier cell.
-    if (existingIndex !== -1) {
-      if (existingIndex < playerPath.length - 1) {
-        playerPath = playerPath.slice(0, existingIndex + 1);
-        status.textContent = t("move");
-        render();
-      }
       return;
     }
   

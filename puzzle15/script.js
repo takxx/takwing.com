@@ -32,7 +32,7 @@ const translations = {
     newGame: "重新開始",
     instructions: "點擊或推動空格旁邊嘅磚塊。",
     language: "語言",
-    complete: "完成啦！",
+    complete: "大功告成！",
     tile: number => `第 ${number} 號磚塊`,
     empty: "空格",
     noImage: "喺設定嘅檔名範圍入面搵唔到 SVG 檔案。"
