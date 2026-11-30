@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Snowboard Run</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #496577;
+      --muted: #718b99;
+      --panel: #f4fbf8ef;
+      --button: #4e8490;
+      --button-hover: #3e707d;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: linear-gradient(145deg, #b9dbe8, #d9edf0 55%, #c4dfe4);
+    }
+
+    #board {
+      position: relative;
+      width: min(100vw, 760px);
+      height: 100vh;
+      height: 100dvh;
+      margin: 0 auto;
+      overflow: hidden;
+      background: #d8eef0;
+      box-shadow: 0 0 48px #55798735;
+      isolation: isolate;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    #ui {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      color: var(--ink);
+      font-weight: 600;
+      text-shadow: 0 1px 2px #fff9;
+    }
+
+    #score, #best {
+      position: absolute;
+      top: 14px;
+      padding: 8px 12px;
+      border: 1px solid #ffffffa8;
+      border-radius: 12px;
+      background: #f7fcf7b8;
+      backdrop-filter: blur(5px);
+      font-size: 14px;
+    }
+
+    #score { left: 14px; }
+    #best { right: 14px; text-align: right; }
+
+    #message {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 22px;
+      text-align: center;
+      background: #dceff0a8;
+      backdrop-filter: blur(3px);
+      pointer-events: auto;
+    }
+
+    .card {
+      position: relative;
+      width: min(430px, 100%);
+      padding: 26px 24px 62px;
+      border: 1px solid #ffffff;
+      border-radius: 24px;
+      background: var(--panel);
+      box-shadow: 0 16px 48px #56747c24;
+      color: var(--ink);
+      line-height: 1.55;
+    }
+
+    .title {
+      margin: 0 0 8px;
+      color: #426e7a;
+      font-size: clamp(26px, 7vw, 36px);
+      letter-spacing: .02em;
+    }
+
+    .subtitle {
+      margin: 0 0 10px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .instructions {
+      display: inline-block;
+      margin: 0 0 18px;
+      padding-left: 22px;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.6;
+      text-align: left;
+    }
+
+    .instructions li + li { margin-top: 4px; }
+
+    #start {
+      padding: 11px 20px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--button);
+      color: white;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background .15s, transform .15s;
+    }
+
+    #start:hover { background: var(--button-hover); }
+    #start:active { transform: translateY(1px); }
+
+    .language-links {
+      position: absolute;
+      bottom: 18px;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 9px;
+      color: #9aabad;
+      font-size: 13px;
+      font-weight: 500;
+      text-shadow: none;
+    }
+
+    .language-links button {
+      padding: 2px 0;
+      border: 0;
+      background: transparent;
+      color: #82989e;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .language-links button:hover,
+    .language-links button[aria-current="true"] {
+      color: #536f7a;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 420px) {
+      #score, #best {
+        top: 10px;
+        padding: 7px 9px;
+        font-size: 12px;
+      }
+      #score { left: 8px; }
+      #best { right: 8px; }
+      .card { padding: 22px 18px 58px; }
+    }
+  </style>
+</head>
+<body>
+  <main id="board">
+    <canvas id="game"></canvas>
+
+    <div id="ui">
+      <div id="score"></div>
+      <div id="best"></div>
+
+      <div id="message">
+        <div class="card">
+          <h1 class="title" id="title"></h1>
+          <p class="subtitle" id="description"></p>
+          <ul class="instructions" id="instructions"></ul>
+          <button id="start"></button>
+
+          <nav class="language-links" aria-label="Language">
+            <button type="button" data-lang="en">English</button>
+            <span aria-hidden="true">|</span>
+            <button type="button" data-lang="es">Español</button>
+            <span aria-hidden="true">|</span>
+            <button type="button" data-lang="zh">中文</button>
+          </nav>
+        </div>
+      </div>
+    </div>
+  </main>
+
+<script>
+(() => {
+const strings = {
+    en: {
+      title: "Snowboard Run",
+      description: "Dodge obstacles and hit ramps to jump.",
+      instructions: [
+        "Tilt your screen or left/right-click to steer.",
+        "Dodge trees and rocks; ride over ramps to jump."
+      ],
+      start: "Start run",
+      distance: "Distance",
+      best: "Best",
+      gameOver: "Run over!",
+      finalDistance: "Distance",
+      tryAgain: "Try again"
+    },
+    es: {
+      title: "Snowboard extremo",
+      description: "Esquiva los obstáculos y aprovecha las rampas para saltar.",
+      instructions: [
+        "Inclina la pantalla o haz clic izquierdo o derecho para girar.",
+        "Esquiva árboles y rocas; pasa por las rampas para saltar."
+      ],
+      start: "¡A bajar!",
+      distance: "Distancia",
+      best: "Récord",
+      gameOver: "¡Fin de la bajada!",
+      finalDistance: "Distancia",
+      tryAgain: "Volver a jugar"
+    },
+    zh: {
+      title: "雪道飛馳",
+      description: "避開障礙物，衝上跳台起跳。",
+      instructions: [
+        "傾斜螢幕或撳滑鼠左／右鍵控制方向。",
+        "避開樹同石頭；衝上跳台就可以起跳。"
+      ],
+      start: "開始滑行",
+      distance: "距離",
+      best: "紀錄",
+      gameOver: "滑行結束！",
+      finalDistance: "距離",
+      tryAgain: "玩多次"
+    }
+  };
+
+  const validLanguages = ["en", "es", "zh"];
+  const queryLanguage = new URLSearchParams(location.search).get("lang");
+  const savedLanguage = localStorage.getItem("snowboardLanguage");
+  const browserLanguage =
+    (navigator.languages && navigator.languages[0]) || navigator.language || "en";
+
+  function browserLanguageCode(value) {
+    const code = String(value).toLowerCase();
+    if (code.startsWith("zh")) return "zh";
+    if (code.startsWith("es")) return "es";
+    if (code.startsWith("en")) return "en";
+    return "en";
+  }
+
+  let language =
+    validLanguages.includes(queryLanguage) ? queryLanguage :
+    validLanguages.includes(savedLanguage) ? savedLanguage :
+    browserLanguageCode(browserLanguage);
+
+  const board = document.querySelector("#board");
+  const canvas = document.querySelector("#game");
+  const ctx = canvas.getContext("2d");
+  const scoreEl = document.querySelector("#score");
+  const bestEl = document.querySelector("#best");
+  const message = document.querySelector("#message");
+  const startButton = document.querySelector("#start");
+  const instructionsEl = document.querySelector("#instructions");
+
+  let w, h, dpr;
+  let running = false;
+  let playerX = 0, steer = 0, distance = 0, speed = 330;
+  let obstacles = [], ramps = [], snowflakes = [];
+  let spawnTimer = 0, rampTimer = 0, lastTime = 0;
+  let tiltValue = 0, jumpTime = 0;
+  let tiltListenerAdded = false;
+
+  let highScore = Number(localStorage.getItem("snowboardHighScore") || 0);
+
+  function t(key) {
+    return strings[language][key];
+  }
+
+  function applyLanguage() {
+    document.documentElement.lang =
+      language === "zh" ? "zh-Hant-HK" :
+      language === "es" ? "es-ES" : "en-GB";
+
+    const gameOver = message.dataset.gameOver === "true";
+
+    document.querySelector("#title").textContent =
+      gameOver ? t("gameOver") : t("title");
+
+    document.querySelector("#description").textContent =
+      gameOver ? `${t("finalDistance")}: ${Math.floor(distance)} m` : t("description");
+
+    startButton.textContent = gameOver ? t("tryAgain") : t("start");
+
+    instructionsEl.replaceChildren();
+    if (!gameOver) {
+      for (const instruction of t("instructions")) {
+        const item = document.createElement("li");
+        item.textContent = instruction;
+        instructionsEl.appendChild(item);
+      }
+    }
+    instructionsEl.classList.toggle("hidden", gameOver);
+
+    document.querySelectorAll("[data-lang]").forEach(button => {
+      button.setAttribute("aria-current", String(button.dataset.lang === language));
+    });
+
+    updateScore();
+  }
+
+  document.querySelectorAll("[data-lang]").forEach(button => {
+    button.addEventListener("click", () => {
+      language = button.dataset.lang;
+      localStorage.setItem("snowboardLanguage", language);
+      applyLanguage();
+    });
+  });
+
+  function updateScore() {
+    scoreEl.textContent = `${t("distance")}: ${Math.floor(distance)} m`;
+    bestEl.textContent = `${t("best")}: ${highScore} m`;
+  }
+
+  function resize() {
+    const rect = board.getBoundingClientRect();
+    w = rect.width;
+    h = rect.height;
+    dpr = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    if (snowflakes.length === 0) {
+      snowflakes = Array.from({ length: 90 }, () => ({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        size: 1 + Math.random() * 2.5,
+        fall: 25 + Math.random() * 60,
+        drift: -12 + Math.random() * 24
+      }));
+    } else {
+      for (const flake of snowflakes) {
+        flake.x = Math.min(flake.x, w);
+        flake.y = Math.min(flake.y, h);
+      }
+    }
+  }
+
+  addEventListener("resize", resize);
+  resize();
+
+  function setSteer(direction) {
+    if (direction) steer = direction;
+  }
+
+  // Mouse only: left-click steers left, right-click steers right.
+  // Touchscreen input is deliberately ignored.
+  canvas.addEventListener("pointerdown", event => {
+    if (event.pointerType !== "mouse") return;
+    if (event.button === 0) setSteer(-1);
+    if (event.button === 2) setSteer(1);
+  });
+  canvas.addEventListener("contextmenu", event => event.preventDefault());
+
+  function onDeviceOrientation(event) {
+    if (typeof event.gamma === "number") tiltValue = event.gamma;
+  }
+
+  async function requestTiltPermission() {
+    try {
+      if (typeof DeviceOrientationEvent !== "undefined" &&
+          typeof DeviceOrientationEvent.requestPermission === "function") {
+        const permission = await DeviceOrientationEvent.requestPermission();
+        if (permission !== "granted") return;
+      }
+      if (!tiltListenerAdded) {
+        window.addEventListener("deviceorientation", onDeviceOrientation);
+        tiltListenerAdded = true;
+      }
+    } catch {
+      // Mouse steering remains available if tilt access is unavailable.
+    }
+  }
+
+  function reset() {
+    playerX = 0;
+    steer = 0;
+    distance = 0;
+    speed = 330;
+    obstacles = [];
+    ramps = [];
+    spawnTimer = 0.4;
+    rampTimer = 3;
+    jumpTime = 0;
+    running = true;
+    message.dataset.gameOver = "false";
+    message.classList.add("hidden");
+    lastTime = performance.now();
+    updateScore();
+    requestAnimationFrame(loop);
+  }
+
+  startButton.addEventListener("click", async () => {
+    await requestTiltPermission();
+    reset();
+  });
+
+  function endRun() {
+    running = false;
+    const finalDistance = Math.floor(distance);
+
+    if (finalDistance > highScore) {
+      highScore = finalDistance;
+      localStorage.setItem("snowboardHighScore", String(highScore));
+    }
+
+    message.dataset.gameOver = "true";
+    message.classList.remove("hidden");
+    applyLanguage();
+  }
+
+  function roadHalfWidth(y) {
+    const topHalf = Math.min(35, w * 0.04);
+    const bottomHalf = Math.min(340, w * 0.45);
+    const depth = Math.max(0, Math.min(1, y / h));
+    return topHalf + (bottomHalf - topHalf) * depth;
+  }
+
+  function worldX(side, y) {
+    return w / 2 + side * roadHalfWidth(y) * 0.9;
+  }
+
+  function playerScreenX() {
+    return w / 2 + playerX * roadHalfWidth(h * 0.78) * 0.9;
+  }
+
+  function drawMountain(dt) {
+    // Page background is visible outside the centered board.
+    const sky = ctx.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, "#d8eef0");
+    sky.addColorStop(1, "#f5f8ef");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, h);
+
+    const topHalf = Math.min(35, w * 0.04);
+    const bottomHalf = Math.min(340, w * 0.45);
+
+    ctx.fillStyle = "#e7f1e9";
+    ctx.beginPath();
+    ctx.moveTo(w / 2 - topHalf, 0);
+    ctx.lineTo(w / 2 + topHalf, 0);
+    ctx.lineTo(w / 2 + bottomHalf, h);
+    ctx.lineTo(w / 2 - bottomHalf, h);
+    ctx.closePath();
+    ctx.fill();
+
+    // Randomized flakes keep their positions between frames and drift down.
+    for (const flake of snowflakes) {
+      flake.y += flake.fall * dt;
+      flake.x += flake.drift * dt;
+
+      if (flake.y > h + 4) {
+        flake.y = -4;
+        flake.x = Math.random() * w;
+      }
+      if (flake.x < -4) flake.x = w + 4;
+      if (flake.x > w + 4) flake.x = -4;
+
+      ctx.fillStyle = "#ffffffbb";
+      ctx.beginPath();
+      ctx.arc(flake.x, flake.y, flake.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawObstacle(obstacle) {
+    const depth = Math.max(0, Math.min(1, obstacle.y / h));
+    const x = worldX(obstacle.side, obstacle.y);
+    const size = 10 + 42 * depth;
+    obstacle.drawX = x;
+    obstacle.drawSize = size;
+
+    if (obstacle.type === "tree") {
+      ctx.fillStyle = "#806b58";
+      ctx.fillRect(x - size * .12, obstacle.y - size * .15, size * .24, size * .65);
+
+      ctx.fillStyle = "#568b78";
+      ctx.beginPath();
+      ctx.moveTo(x, obstacle.y - size);
+      ctx.lineTo(x - size * .62, obstacle.y + size * .15);
+      ctx.lineTo(x + size * .62, obstacle.y + size * .15);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#f6fbf8";
+      ctx.beginPath();
+      ctx.moveTo(x, obstacle.y - size);
+      ctx.lineTo(x - size * .3, obstacle.y - size * .42);
+      ctx.lineTo(x + size * .3, obstacle.y - size * .42);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      // Rock shadow.
+      ctx.fillStyle = "#71878b";
+      ctx.beginPath();
+      ctx.ellipse(x, obstacle.y + size * .12, size * .52, size * .27, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Angular rock silhouette.
+      ctx.fillStyle = "#84989a";
+      ctx.beginPath();
+      ctx.moveTo(x - size * .48, obstacle.y + size * .12);
+      ctx.lineTo(x - size * .42, obstacle.y - size * .18);
+      ctx.lineTo(x - size * .16, obstacle.y - size * .4);
+      ctx.lineTo(x + size * .12, obstacle.y - size * .34);
+      ctx.lineTo(x + size * .43, obstacle.y - size * .12);
+      ctx.lineTo(x + size * .48, obstacle.y + size * .16);
+      ctx.lineTo(x + size * .2, obstacle.y + size * .3);
+      ctx.lineTo(x - size * .27, obstacle.y + size * .28);
+      ctx.closePath();
+      ctx.fill();
+
+      // Light and dark stone facets.
+      ctx.fillStyle = "#b7c5c1";
+      ctx.beginPath();
+      ctx.moveTo(x - size * .42, obstacle.y - size * .18);
+      ctx.lineTo(x - size * .16, obstacle.y - size * .4);
+      ctx.lineTo(x + size * .12, obstacle.y - size * .34);
+      ctx.lineTo(x + size * .02, obstacle.y - size * .02);
+      ctx.lineTo(x - size * .3, obstacle.y + size * .04);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#657b80";
+      ctx.beginPath();
+      ctx.moveTo(x + size * .12, obstacle.y - size * .34);
+      ctx.lineTo(x + size * .43, obstacle.y - size * .12);
+      ctx.lineTo(x + size * .48, obstacle.y + size * .16);
+      ctx.lineTo(x + size * .2, obstacle.y + size * .3);
+      ctx.lineTo(x + size * .02, obstacle.y - size * .02);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  function drawRamp(ramp) {
+    const depth = Math.max(0, Math.min(1, ramp.y / h));
+    const x = worldX(ramp.side, ramp.y);
+    const size = 16 + 50 * depth;
+    ramp.drawX = x;
+    ramp.drawSize = size;
+
+    ctx.fillStyle = "#c28a61";
+    ctx.beginPath();
+    ctx.moveTo(x - size * .55, ramp.y + size * .18);
+    ctx.lineTo(x + size * .55, ramp.y + size * .18);
+    ctx.lineTo(x + size * .4, ramp.y - size * .18);
+    ctx.lineTo(x - size * .42, ramp.y - size * .5);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = "#f5d9a8";
+    ctx.lineWidth = Math.max(2, size * .06);
+    ctx.beginPath();
+    ctx.moveTo(x - size * .38, ramp.y - size * .37);
+    ctx.lineTo(x + size * .4, ramp.y - size * .1);
+    ctx.stroke();
+  }
+
+  function drawPlayer() {
+    const x = playerScreenX();
+    const baseY = h * .78;
+    const y = baseY -
+      (jumpTime > 0 ? Math.sin((1 - jumpTime / .9) * Math.PI) * 105 : 0);
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(steer * .18);
+
+    if (jumpTime > 0) {
+      ctx.fillStyle = "#748b8640";
+      ctx.beginPath();
+      ctx.ellipse(0, 34, 27, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = "#d87978";
+    ctx.beginPath();
+    ctx.ellipse(0, 12, 31, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#557889";
+    ctx.beginPath();
+    ctx.ellipse(0, -7, 11, 17, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#e6b99c";
+    ctx.beginPath();
+    ctx.arc(0, -26, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#e8c978";
+    ctx.beginPath();
+    ctx.arc(0, -27, 9, Math.PI, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function loop(now) {
+    if (!running) return;
+
+    const dt = Math.min((now - lastTime) / 1000, .04);
+    lastTime = now;
+
+    distance += speed * dt * .06;
+    speed = Math.min(620, speed + dt * 5);
+
+    if (Math.abs(tiltValue) > 7) {
+      steer = tiltValue < 0 ? -1 : 1;
+    }
+
+    playerX = Math.max(-1, Math.min(1, playerX + steer * dt * 1.25));
+    if (jumpTime > 0) jumpTime = Math.max(0, jumpTime - dt);
+
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      obstacles.push({
+        y: 0,
+        side: Math.random() * 2 - 1,
+        type: Math.random() < .72 ? "tree" : "rock"
+      });
+
+      const distanceStages = Math.floor(distance / 500);
+      spawnTimer = Math.max(0.32, 1.1 - distanceStages * 0.1)
+                 * (0.85 + Math.random() * 0.3);
+    }
+
+    rampTimer -= dt;
+    if (rampTimer <= 0) {
+      ramps.push({ y: 0, side: Math.random() * 1.5 - .75 });
+      rampTimer = 5 + Math.random() * 4;
+    }
+
+    drawMountain(dt);
+
+    for (const obstacle of obstacles) {
+      obstacle.y += speed * dt;
+      drawObstacle(obstacle);
+    }
+
+    for (const ramp of ramps) {
+      ramp.y += speed * dt;
+      drawRamp(ramp);
+    }
+
+    const px = playerScreenX();
+    const py = h * .78;
+
+    for (const ramp of ramps) {
+      if (!ramp.used && ramp.y > py - 20 && ramp.y < py + 22 &&
+          Math.abs(ramp.drawX - px) < ramp.drawSize * .55 + 18) {
+        ramp.used = true;
+        jumpTime = .9;
+      }
+    }
+
+    if (jumpTime <= 0) {
+      for (const obstacle of obstacles) {
+        if (obstacle.y > py - 24 && obstacle.y < py + 20 &&
+            Math.abs(obstacle.drawX - px) < obstacle.drawSize * .48 + 15) {
+          endRun();
+          return;
+        }
+      }
+    }
+
+    obstacles = obstacles.filter(obstacle => obstacle.y < h + 60);
+    ramps = ramps.filter(ramp => ramp.y < h + 60 && !ramp.used);
+
+    drawPlayer();
+    updateScore();
+    requestAnimationFrame(loop);
+  }
+
+  applyLanguage();
+})();
+</script>
+</body>
+</html>
