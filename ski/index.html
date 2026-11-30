@@ -315,8 +315,8 @@ const strings = {
   let edgeHoldTime = 0;
   let heldEdge = 0;
   let waitingForInput = false;
-
   let highScore = Number(localStorage.getItem("snowboardHighScore") || 0);
+  let sideTrees = [];
 
   function t(key) {
     return strings[language][key];
@@ -440,6 +440,40 @@ const strings = {
     }
   }
 
+  function resetSideTrees() {
+    sideTrees = Array.from({ length: 70 }, (_, i) => ({
+      side: i % 2 ? 1 : -1,
+      y: Math.random() * h,
+      x: 0.08 + Math.random() * 0.8,
+      size: 0.7 + Math.random() * 0.6,
+      shade: Math.random()
+    }));
+  }
+  
+  function drawSideTrees(dt) {
+    const topHalf = Math.min(35, w * 0.04);
+    const bottomHalf = Math.min(340, w * 0.45);
+  
+    for (const tree of sideTrees) {
+      tree.y += speed * dt * 0.55;
+  
+      if (tree.y > h + 55) {
+        tree.y = -55;
+        tree.x = 0.08 + Math.random() * 0.8;
+        tree.size = 0.7 + Math.random() * 0.6;
+        tree.treeColor = undefined;
+      }
+  
+      const depth = Math.max(0, Math.min(1, tree.y / h));
+      const half = topHalf + (bottomHalf - topHalf) * depth;
+      const slopeEdge = w / 2 + tree.side * half * 0.9;
+      const x = slopeEdge + tree.side * (10 + tree.x * w * 0.2);
+      const size = (9 + 39 * depth) * tree.size;
+  
+      drawSnowTree(x, tree.y, size, tree);
+    }
+  }
+
   function reset() {
     playerX = 0;
     steer = 0;
@@ -457,6 +491,7 @@ const strings = {
     message.classList.add("hidden");
     document.querySelector("#ready").classList.remove("hidden");
   
+    resetSideTrees();
     drawMountain(0);
     drawPlayer();
     updateScore();
@@ -506,6 +541,7 @@ const strings = {
     return w / 2 + playerX * roadHalfWidth(h * 0.78) * 0.9;
   }
 
+
   function drawMountain(dt) {
     // Page background is visible outside the centered board.
     const sky = ctx.createLinearGradient(0, 0, 0, h);
@@ -545,6 +581,40 @@ const strings = {
     }
   }
 
+  function drawSnowTree(x, y, size, tree) {
+    if (tree.treeColor === undefined) {
+      tree.treeColor = Math.random() < 0.5 ? "#4e806e" : "#568b78";
+    }
+  
+    ctx.fillStyle = "#806b58";
+    ctx.fillRect(x - size * 0.09, y - size * 0.05, size * 0.18, size * 0.58);
+  
+    for (let layer = 0; layer < 3; layer++) {
+      const top = y - size * (0.88 - layer * 0.28);
+      const halfWidth = size * (0.28 + layer * 0.12);
+  
+      // Green branch tier
+      ctx.fillStyle = tree.treeColor;
+      ctx.beginPath();
+      ctx.moveTo(x, top);
+      ctx.lineTo(x - halfWidth, top + size * 0.46);
+      ctx.lineTo(x + halfWidth, top + size * 0.46);
+      ctx.closePath();
+      ctx.fill();
+  
+      // Snow resting on that tier
+      ctx.fillStyle = "#f6fbf8";
+      ctx.beginPath();
+      ctx.moveTo(x, top);
+      ctx.lineTo(x - halfWidth * 0.58, top + size * 0.25);
+      ctx.lineTo(x, top + size * 0.19);
+      ctx.lineTo(x + halfWidth * 0.58, top + size * 0.25);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  
+
   function drawObstacle(obstacle) {
     const depth = Math.max(0, Math.min(1, obstacle.y / h));
     const x = worldX(obstacle.side, obstacle.y);
@@ -553,52 +623,7 @@ const strings = {
     obstacle.drawSize = size;
 
     if (obstacle.type === "tree") {
-      if (obstacle.variant === undefined) {
-        obstacle.variant = Math.floor(Math.random() * 3);
-        obstacle.treeColor = ["#568b78", "#4e806e", "#689782"][
-          Math.floor(Math.random() * 3)
-        ];
-      }
-    
-      const variant = obstacle.variant;
-      const trunkWidth = size * (variant === 1 ? 0.3 : 0.24);
-      const trunkHeight = size * (variant === 2 ? 0.75 : 0.65);
-    
-      ctx.fillStyle = "#806b58";
-      ctx.fillRect(x - trunkWidth / 2, obstacle.y - size * 0.15, trunkWidth, trunkHeight);
-    
-      ctx.fillStyle = obstacle.treeColor;
-    
-      if (variant === 0) {
-        // Tall, narrow tree
-        ctx.beginPath();
-        ctx.moveTo(x, obstacle.y - size);
-        ctx.lineTo(x - size * 0.48, obstacle.y + size * 0.12);
-        ctx.lineTo(x + size * 0.48, obstacle.y + size * 0.12);
-        ctx.closePath();
-        ctx.fill();
-      } else {
-        // Broad tree with layered branches
-        for (let layer = 0; layer < 3; layer++) {
-          const top = obstacle.y - size * (0.85 - layer * 0.32);
-          const halfWidth = size * (0.34 + layer * 0.12);
-    
-          ctx.beginPath();
-          ctx.moveTo(x, top);
-          ctx.lineTo(x - halfWidth, top + size * 0.48);
-          ctx.lineTo(x + halfWidth, top + size * 0.48);
-          ctx.closePath();
-          ctx.fill();
-        }
-      }
-      // Snow cap
-      ctx.fillStyle = "#f6fbf8";
-      ctx.beginPath();
-      ctx.moveTo(x, obstacle.y - size);
-      ctx.lineTo(x - size * 0.28, obstacle.y - size * 0.48);
-      ctx.lineTo(x + size * 0.28, obstacle.y - size * 0.48);
-      ctx.closePath();
-      ctx.fill();
+      drawSnowTree(x, obstacle.y, size, obstacle);
     } else {
       // Rock shadow.
       ctx.fillStyle = "#71878b";
@@ -647,24 +672,66 @@ const strings = {
     const depth = Math.max(0, Math.min(1, ramp.y / h));
     const x = worldX(ramp.side, ramp.y);
     const size = 16 + 50 * depth;
+  
     ramp.drawX = x;
     ramp.drawSize = size;
-
-    ctx.fillStyle = "#c28a61";
+  
+    const top = ramp.y - size * 0.65;
+    const bottom = ramp.y + size * 0.65;
+    const topHalfWidth = size * 0.34;
+    const bottomHalfWidth = size * 0.48;
+  
+    ctx.save();
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
+  
+    // Board shape: narrower at the top, wider toward the player.
     ctx.beginPath();
-    ctx.moveTo(x - size * .55, ramp.y + size * .18);
-    ctx.lineTo(x + size * .55, ramp.y + size * .18);
-    ctx.lineTo(x + size * .4, ramp.y - size * .18);
-    ctx.lineTo(x - size * .42, ramp.y - size * .5);
+    ctx.moveTo(x - topHalfWidth, top);
+    ctx.lineTo(x + topHalfWidth, top);
+    ctx.lineTo(x + bottomHalfWidth, bottom);
+    ctx.lineTo(x - bottomHalfWidth, bottom);
     ctx.closePath();
+  
+    ctx.fillStyle = "#8b5738";
     ctx.fill();
-
-    ctx.strokeStyle = "#f5d9a8";
-    ctx.lineWidth = Math.max(2, size * .06);
+  
+    // Keep the chevrons within the board.
+    ctx.save();
+    ctx.clip();
+  
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = Math.max(2, size * 0.07);
+  
+    for (let i = 0; i < 5; i++) {
+      const cy = top + size * (0.18 + i * 0.22);
+      const halfWidth = size * (0.22 + 0.025 * (cy - top) / (bottom - top));
+      const pointY = cy - size * 0.09;
+      const endsY = cy + size * 0.09;
+  
+      ctx.strokeStyle = i % 2 === 0 ? "#e94b50" : "#ffffff";
+      ctx.beginPath();
+      ctx.moveTo(x - halfWidth, endsY);
+      ctx.lineTo(x, pointY);
+      ctx.lineTo(x + halfWidth, endsY);
+      ctx.stroke();
+    }
+  
+    ctx.restore();
+  
+    // Subtle outline
+    ctx.strokeStyle = "#68412d";
+    ctx.lineWidth = Math.max(1, size * 0.035);
     ctx.beginPath();
-    ctx.moveTo(x - size * .38, ramp.y - size * .37);
-    ctx.lineTo(x + size * .4, ramp.y - size * .1);
+    ctx.moveTo(x - topHalfWidth, top);
+    ctx.lineTo(x + topHalfWidth, top);
+    ctx.lineTo(x + bottomHalfWidth, bottom);
+    ctx.lineTo(x - bottomHalfWidth, bottom);
+    ctx.closePath();
     ctx.stroke();
+  
+    ctx.restore();
   }
 
   function drawPlayer() {
@@ -803,6 +870,7 @@ const strings = {
     }
 
     drawMountain(dt);
+    drawSideTrees(dt)
 
     for (const obstacle of obstacles) {
       obstacle.y += speed * dt;
