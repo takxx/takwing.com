@@ -286,6 +286,8 @@ const strings = {
   let spawnTimer = 0, rampTimer = 0, lastTime = 0;
   let tiltValue = 0, jumpTime = 0;
   let tiltListenerAdded = false;
+  let edgeHoldTime = 0;
+  let heldEdge = 0;
 
   let highScore = Number(localStorage.getItem("snowboardHighScore") || 0);
 
@@ -498,22 +500,50 @@ const strings = {
     obstacle.drawSize = size;
 
     if (obstacle.type === "tree") {
+      if (obstacle.variant === undefined) {
+        obstacle.variant = Math.floor(Math.random() * 3);
+        obstacle.treeColor = ["#568b78", "#4e806e", "#689782"][
+          Math.floor(Math.random() * 3)
+        ];
+      }
+    
+      const variant = obstacle.variant;
+      const trunkWidth = size * (variant === 1 ? 0.3 : 0.24);
+      const trunkHeight = size * (variant === 2 ? 0.75 : 0.65);
+    
       ctx.fillStyle = "#806b58";
-      ctx.fillRect(x - size * .12, obstacle.y - size * .15, size * .24, size * .65);
-
-      ctx.fillStyle = "#568b78";
-      ctx.beginPath();
-      ctx.moveTo(x, obstacle.y - size);
-      ctx.lineTo(x - size * .62, obstacle.y + size * .15);
-      ctx.lineTo(x + size * .62, obstacle.y + size * .15);
-      ctx.closePath();
-      ctx.fill();
-
+      ctx.fillRect(x - trunkWidth / 2, obstacle.y - size * 0.15, trunkWidth, trunkHeight);
+    
+      ctx.fillStyle = obstacle.treeColor;
+    
+      if (variant === 0) {
+        // Tall, narrow tree
+        ctx.beginPath();
+        ctx.moveTo(x, obstacle.y - size);
+        ctx.lineTo(x - size * 0.48, obstacle.y + size * 0.12);
+        ctx.lineTo(x + size * 0.48, obstacle.y + size * 0.12);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // Broad tree with layered branches
+        for (let layer = 0; layer < 3; layer++) {
+          const top = obstacle.y - size * (0.85 - layer * 0.32);
+          const halfWidth = size * (0.34 + layer * 0.12);
+    
+          ctx.beginPath();
+          ctx.moveTo(x, top);
+          ctx.lineTo(x - halfWidth, top + size * 0.48);
+          ctx.lineTo(x + halfWidth, top + size * 0.48);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+      // Snow cap
       ctx.fillStyle = "#f6fbf8";
       ctx.beginPath();
       ctx.moveTo(x, obstacle.y - size);
-      ctx.lineTo(x - size * .3, obstacle.y - size * .42);
-      ctx.lineTo(x + size * .3, obstacle.y - size * .42);
+      ctx.lineTo(x - size * 0.28, obstacle.y - size * 0.48);
+      ctx.lineTo(x + size * 0.28, obstacle.y - size * 0.48);
       ctx.closePath();
       ctx.fill();
     } else {
@@ -623,6 +653,11 @@ const strings = {
 
     ctx.restore();
   }
+  
+  function randomSideBiased() {
+    const magnitude = Math.sqrt(Math.random());
+    return (Math.random() < 0.5 ? -1 : 1) * magnitude;
+  }
 
   function loop(now) {
     if (!running) return;
@@ -638,14 +673,37 @@ const strings = {
     }
 
     playerX = Math.max(-1, Math.min(1, playerX + steer * dt * 1.25));
+    const edge = playerX <= -0.8 ? -1 : playerX >= 0.8 ? 1 : 0;
+    if (edge === 0) {
+      edgeHoldTime = 0;
+      heldEdge = 0;
+    } else {
+      if (edge !== heldEdge) {
+        edgeHoldTime = 0;
+        heldEdge = edge;
+      }
+    
+      edgeHoldTime += dt;
+    
+      if (edgeHoldTime >= 0.5) {
+        obstacles.push({
+          y: 0,
+          side: edge * 0.9,
+          type: Math.random() < 0.72 ? "tree" : "rock"
+        });
+    
+        edgeHoldTime = 0;
+      }
+    }
+
     if (jumpTime > 0) jumpTime = Math.max(0, jumpTime - dt);
 
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
       obstacles.push({
         y: 0,
-        side: Math.random() * 2 - 1,
-        type: Math.random() < .72 ? "tree" : "rock"
+        side: randomSideBiased(),
+        type: Math.random() < 0.72 ? "tree" : "rock"
       });
 
       const distanceStages = Math.floor(distance / 500);
