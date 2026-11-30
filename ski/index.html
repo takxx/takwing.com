@@ -66,6 +66,20 @@
 
     #score { left: 14px; }
     #best { right: 14px; text-align: right; }
+    #ready {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+      font-size: 1.25rem;
+      font-weight: 700;
+      text-align: center;
+    }
+    
+    #ready.hidden {
+      display: none;
+    }
 
     #message {
       position: absolute;
@@ -131,6 +145,12 @@
 
     #start:hover { background: var(--button-hover); }
     #start:active { transform: translateY(1px); }
+    
+    .start-row {
+      display: flex;
+      justify-content: center;
+      width: 100%;
+    }
 
     .language-links {
       position: absolute;
@@ -184,13 +204,16 @@
     <div id="ui">
       <div id="score"></div>
       <div id="best"></div>
+      <div id="ready" class="hidden" aria-live="polite"></div>
 
       <div id="message">
         <div class="card">
           <h1 class="title" id="title"></h1>
           <p class="subtitle" id="description"></p>
           <ul class="instructions" id="instructions"></ul>
-          <button id="start"></button>
+          <div class="start-row">
+            <button id="start"></button>
+          </div>
 
           <nav class="language-links" aria-label="Language">
             <button type="button" data-lang="en">English</button>
@@ -215,6 +238,7 @@ const strings = {
         "Dodge trees and rocks; ride over ramps to jump."
       ],
       start: "Start run",
+      ready: "Tilt/click to start",
       distance: "Distance",
       best: "Best",
       gameOver: "Run over!",
@@ -229,6 +253,7 @@ const strings = {
         "Esquiva árboles y rocas; pasa por las rampas para saltar."
       ],
       start: "¡A bajar!",
+      ready: "Inclina la pantalla o haz clic para empezar",
       distance: "Distancia",
       best: "Récord",
       gameOver: "¡Fin de la bajada!",
@@ -243,6 +268,7 @@ const strings = {
         "避開樹同石頭；衝上跳台就可以起跳。"
       ],
       start: "開始滑行",
+      ready: "傾斜螢幕／撳滑鼠以開始滑行",
       distance: "距離",
       best: "紀錄",
       gameOver: "滑行結束！",
@@ -288,6 +314,7 @@ const strings = {
   let tiltListenerAdded = false;
   let edgeHoldTime = 0;
   let heldEdge = 0;
+  let waitingForInput = false;
 
   let highScore = Number(localStorage.getItem("snowboardHighScore") || 0);
 
@@ -323,6 +350,8 @@ const strings = {
     document.querySelectorAll("[data-lang]").forEach(button => {
       button.setAttribute("aria-current", String(button.dataset.lang === language));
     });
+    
+    document.querySelector("#ready").textContent = t("ready");
 
     updateScore();
   }
@@ -376,13 +405,23 @@ const strings = {
   // Touchscreen input is deliberately ignored.
   canvas.addEventListener("pointerdown", event => {
     if (event.pointerType !== "mouse") return;
+  
     if (event.button === 0) setSteer(-1);
     if (event.button === 2) setSteer(1);
+  
+    beginRun();
   });
+
   canvas.addEventListener("contextmenu", event => event.preventDefault());
 
   function onDeviceOrientation(event) {
-    if (typeof event.gamma === "number") tiltValue = event.gamma;
+    if (typeof event.gamma !== "number") return;
+  
+    tiltValue = event.gamma;
+    if (waitingForInput && Math.abs(tiltValue) > 7) {
+      steer = tiltValue < 0 ? -1 : 1;
+      beginRun();
+    }
   }
 
   async function requestTiltPermission() {
@@ -411,11 +450,25 @@ const strings = {
     spawnTimer = 0.4;
     rampTimer = 3;
     jumpTime = 0;
-    running = true;
+    running = false;
+    waitingForInput = true;
+  
     message.dataset.gameOver = "false";
     message.classList.add("hidden");
-    lastTime = performance.now();
+    document.querySelector("#ready").classList.remove("hidden");
+  
+    drawMountain(0);
+    drawPlayer();
     updateScore();
+  }
+
+  function beginRun() {
+    if (!waitingForInput) return;
+  
+    waitingForInput = false;
+    running = true;
+    document.querySelector("#ready").classList.add("hidden");
+    lastTime = performance.now();
     requestAnimationFrame(loop);
   }
 
@@ -616,41 +669,73 @@ const strings = {
 
   function drawPlayer() {
     const x = playerScreenX();
-    const baseY = h * .78;
-    const y = baseY -
-      (jumpTime > 0 ? Math.sin((1 - jumpTime / .9) * Math.PI) * 105 : 0);
-
+    const baseY = h * 0.78;
+    const jumpHeight =
+      jumpTime > 0
+        ? Math.sin((1 - jumpTime / 0.9) * Math.PI) * 105
+        : 0;
+    const y = baseY - jumpHeight;
+  
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(steer * .18);
-
+    ctx.scale(steer < 0 ? -1 : 1, 1);
+  
+    // Shadow while airborne
     if (jumpTime > 0) {
       ctx.fillStyle = "#748b8640";
       ctx.beginPath();
-      ctx.ellipse(0, 34, 27, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 34 + jumpHeight, 27, 6, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-
-    ctx.fillStyle = "#d87978";
+  
+    // Red ski
+    ctx.strokeStyle = "#ea596e";
+    ctx.lineWidth = 5;
+    ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.ellipse(0, 12, 31, 7, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "#557889";
+    ctx.moveTo(-21, 15);
+    ctx.lineTo(21, 8);
+    ctx.stroke();
+  
+    // Legs and blue jacket
+    ctx.strokeStyle = "#1c6399";
+    ctx.lineWidth = 5;
+    ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.ellipse(0, -7, 11, 17, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "#e6b99c";
+    ctx.moveTo(-4, 1);
+    ctx.lineTo(-10, 11);
+    ctx.moveTo(4, 1);
+    ctx.lineTo(11, 8);
+    ctx.stroke();
+  
+    ctx.fillStyle = "#1c6399";
     ctx.beginPath();
-    ctx.arc(0, -26, 8, 0, Math.PI * 2);
+    ctx.ellipse(0, -5, 8, 12, -0.2, 0, Math.PI * 2);
     ctx.fill();
-
-    ctx.fillStyle = "#e8c978";
+  
+    // Arms
+    ctx.strokeStyle = "#1c6399";
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(0, -27, 9, Math.PI, Math.PI * 2);
+    ctx.moveTo(-5, -8);
+    ctx.lineTo(-14, -1);
+    ctx.moveTo(5, -8);
+    ctx.lineTo(14, -2);
+    ctx.stroke();
+  
+    // Back of helmet
+    ctx.fillStyle = "#ffdc5d";
+    ctx.beginPath();
+    ctx.ellipse(0, -22, 7, 8, 0, 0, Math.PI * 2);
     ctx.fill();
-
+    
+    // Helmet rim
+    ctx.strokeStyle = "#d9ae3f";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, -22, 7, 0, Math.PI);
+    ctx.stroke();
+ 
     ctx.restore();
   }
   
