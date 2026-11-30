@@ -851,6 +851,10 @@ const copy = {
     if (!neighbors(last).includes(id)) {
       return;
     }
+    
+    if (playerPath.includes(id)) {
+      return;
+    }
   
     const label = checkpoints.get(id);
     const visitedLabels = playerPath.reduce(
