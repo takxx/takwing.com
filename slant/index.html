@@ -1235,7 +1235,7 @@ function draw(highlights) {
   ctx.fillRect(0, 0, canvasSize, canvasSize);
 
   drawGrid();
-  drawDiagonals(highlights.loopCells);
+  drawDiagonals(highlights.loopCells, highlights.solved);
   drawNodes(highlights);
 }
 
@@ -1262,7 +1262,7 @@ function drawGrid() {
   }
 }
 
-function drawDiagonals(loopCells) {
+function drawDiagonals(loopCells, solved) {
   for (let row = 0; row < boardSize; row += 1) {
     for (let column = 0; column < boardSize; column += 1) {
       const value = board[row][column];
@@ -1276,10 +1276,19 @@ function drawDiagonals(loopCells) {
       const padding = cellSize * 0.18;
       const inLoop = loopCells.has(cellKey(row, column));
 
-      ctx.strokeStyle = inLoop ? COLORS.invalid : COLORS.diagonal;
-      ctx.lineWidth = inLoop
+      let color = COLORS.diagonal;
+      if (solved) {
+        color = COLORS.complete;
+      } else if (inLoop) {
+        color = COLORS.invalid;
+      }
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = solved
         ? Math.max(3, cellSize * 0.075)
-        : Math.max(2, cellSize * 0.055);
+        : inLoop
+          ? Math.max(3, cellSize * 0.075)
+          : Math.max(2, cellSize * 0.055);
       ctx.lineCap = "round";
 
       if (value === BACKSLASH) {
@@ -1372,7 +1381,8 @@ function calculateHighlights() {
   return {
     badNodes,
     completeNodes,
-    loopCells
+    loopCells,
+    solved: isSolved()
   };
 }
 
