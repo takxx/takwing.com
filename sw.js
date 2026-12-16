@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "games-";
-const CACHE_NAME = `${CACHE_PREFIX}261201`;
+const CACHE_NAME = `${CACHE_PREFIX}261216`;
 
 const FILES_TO_CACHE = [
   "/2048/index.html",
@@ -21,6 +21,8 @@ const FILES_TO_CACHE = [
   "/hockey/index.html",
   "/labyrinth/index.html",
   "/lightsout/index.html",
+  "/mahjong/index.html",
+  "/mahjong/mahjong.svg",
   "/mastermind/index.html",
   "/match/index.html",
   "/minesweeper/index.html",
@@ -31,6 +33,7 @@ const FILES_TO_CACHE = [
   "/rushhour/index.html",
   "/sfcave/index.html",
   "/shikaku/index.html",
+  "/shisensho/index.html",
   "/simon/index.html",
   "/ski/index.html",
   "/slant/index.html",

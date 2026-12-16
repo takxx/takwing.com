@@ -1,63 +1,1243 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-  <title>Mahjong Solitaire</title>
+<title>Mahjong Solitaire</title>
+<link rel="preload" href="mahjong.svg" as="image" type="image/svg+xml">
+<style>
+:root {
+  --tile-width: 58px;
+  --tile-height: 78px;
 
-  <link rel="stylesheet" href="style.css">
-  <link rel="preload" href="mahjong.svg" as="image" type="image/svg+xml">
-  <script src="script.js" defer></script>
+  /* Ivory tile face */
+  --tile-face-light: #fffef5;
+  --tile-face: #f8f1dc;
+  --tile-face-dark: #e8ddc2;
+
+  /* Jade-green tile sides */
+  --tile-side-light: #63b18d;
+  --tile-side: #3d8f6d;
+  --tile-side-dark: #286c51;
+  --tile-side-deep: #174c39;
+
+  /* Extra jade shades */
+  --tile-side-mid: #327d5d;
+  --tile-side-shadow: #205b43;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  min-height: 100vh;
+  overflow-x: hidden;
+
+  color: white;
+
+  font-family:
+    "Iowan Old Style",
+    "Palatino Linotype",
+    "URW Palladio L",
+    "P052",
+    "Noto Serif",
+    "Kaiti TC",
+    "STKaiti",
+    "BiauKai",
+    "DFKai-SB",
+    "Noto Serif CJK TC",
+    "Noto Serif TC",
+    serif;
+
+  background:
+    radial-gradient(
+      circle at center,
+      #278c53 0%,
+      #12683a 58%,
+      #083d23 100%
+    );
+}
+
+main {
+  width: 100%;
+  min-height: 100vh;
+  padding: 20px;
+  text-align: center;
+}
+
+h1 {
+  margin: 0 0 14px;
+
+  font-size: 2rem;
+  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.4);
+}
+
+.toolbar {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+
+  margin-bottom: 8px;
+}
+
+button,
+select {
+  border: 1px solid #999;
+  border-radius: 5px;
+  padding: 8px 13px;
+
+  background: #f4f4f4;
+  color: #222;
+
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background: #fff;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+select {
+  cursor: pointer;
+}
+
+.status {
+  margin-left: 8px;
+  white-space: nowrap;
+}
+
+.message {
+  height: 26px;
+
+  color: #fff1a0;
+  font-weight: bold;
+  text-shadow: 0 1px 2px #000;
+}
+
+/* -----------------------------
+   Game board
+----------------------------- */
+
+.board-scaler {
+  position: relative;
+
+  width: 850px;
+  height: 650px;
+
+  margin: 0 auto;
+}
+
+#gameBoard {
+  position: absolute;
+  top: 0;
+  left: 0;
+
+  transform-origin: top left;
+
+  isolation: isolate;
+
+  overflow: hidden;
+
+  border: 5px solid #653419;
+  border-radius: 9px;
+
+  background:
+    linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.035) 25%,
+      transparent 25%
+    ) 0 0 / 20px 20px,
+
+    linear-gradient(
+      315deg,
+      rgba(255, 255, 255, 0.035) 25%,
+      transparent 25%
+    ) 0 0 / 20px 20px,
+
+    #176b3d;
+
+  box-shadow:
+    inset 0 0 0 3px #d5a45c,
+    inset 0 0 30px rgba(0, 0, 0, 0.25),
+    0 12px 28px rgba(0, 0, 0, 0.4);
+
+  perspective: 1600px;
+}
+
+/* Original wide-screen board: unchanged dimensions and decoration. */
+#gameBoard.wide-board {
+  width: 850px;
+  height: 650px;
+}
+
+/*
+  Narrow-screen board:
+  no wooden border, rounded corners, or board shadow.
+  Only the green playing surface remains.
+*/
+#gameBoard.narrow-board {
+  width: 500px;
+  height: 990px;
+
+  border: 0;
+  border-radius: 0;
+
+  box-shadow: none;
+}
+
+/* -----------------------------
+   Tiles
+----------------------------- */
+
+.tile {
+  position: absolute;
+
+  display: block;
+
+  width: var(--tile-width);
+  height: var(--tile-height);
+
+  margin: 0;
+  padding: 0;
+
+  border: 0;
+  border-radius: 7px;
+
+  appearance: none;
+  -webkit-appearance: none;
+
+  /* Ivory front face */
+  background:
+    linear-gradient(
+      155deg,
+      var(--tile-face-light) 0%,
+      var(--tile-face) 40%,
+      var(--tile-face-dark) 78%,
+      #d6c7a7 100%
+    );
+
+  color: #222;
+
+  font-size: 2rem;
+  line-height: 1;
+
+  user-select: none;
+  cursor: pointer;
+
+  /*
+    The tile face is ivory.
+    The offset shadows create jade-green sides and thickness.
+  */
+  box-shadow:
+    /* Face bevel */
+    inset 1px 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 2px 0 rgba(255, 255, 255, 0.65),
+    inset -2px -2px 3px rgba(116, 91, 50, 0.25),
+
+    /* Right-side jade thickness */
+    2px 0 0 var(--tile-side-light),
+    3px 1px 0 var(--tile-side),
+    4px 2px 0 var(--tile-side-mid),
+
+    /* Bottom-side jade thickness */
+    0 2px 0 var(--tile-side-light),
+    1px 3px 0 var(--tile-side),
+    2px 4px 0 var(--tile-side-mid),
+    3px 5px 0 var(--tile-side-dark),
+    4px 6px 0 var(--tile-side-shadow),
+    5px 7px 0 var(--tile-side-deep),
+
+    /* Ambient shadows */
+    7px 10px 9px rgba(0, 0, 0, 0.36),
+    11px 16px 20px rgba(0, 0, 0, 0.2);
+
+  transform:
+    perspective(1200px)
+    rotateX(2deg)
+    rotateY(-1.5deg);
+
+  transform-style: preserve-3d;
+
+  transition:
+    filter 0.12s ease,
+    transform 0.12s ease,
+    box-shadow 0.12s ease,
+    outline 0.12s ease;
+}
+
+/* -----------------------------
+   Tile content
+----------------------------- */
+
+.tile-content {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+
+  display: block;
+
+  width: 100%;
+  height: 100%;
+
+  overflow: hidden;
+
+  pointer-events: none;
+}
+
+.tile-image {
+  position: absolute;
+  inset: 0;
+
+  display: block;
+
+  width: 100%;
+  height: 100%;
+
+  margin: 0;
+  padding: 4px;
+
+  pointer-events: none;
+  user-select: none;
+}
+
+.tile-image {
+  object-fit: contain;
+}
+
+/* -----------------------------
+   Tile decoration
+----------------------------- */
+
+.tile::before,
+.tile::after {
+  position: absolute;
+  z-index: 3;
+
+  pointer-events: none;
+  content: "";
+}
+
+/* Raised ivory inner face */
+.tile::before {
+  inset: 3px;
+
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 4px;
+
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -1px 0 rgba(120, 95, 55, 0.18);
+}
+
+/* Jade-tinted lower inner edge */
+.tile::after {
+  right: 4px;
+  bottom: 3px;
+  left: 4px;
+
+  height: 5px;
+
+  border-radius: 0 0 4px 4px;
+
+  background:
+    linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.45),
+      rgba(35, 94, 68, 0.35)
+    );
+}
+
+/* -----------------------------
+   Tile interaction
+----------------------------- */
+
+.tile:hover {
+  filter: brightness(1.06);
+
+  transform:
+    perspective(1200px)
+    rotateX(2deg)
+    rotateY(-1.5deg)
+    translate(-1px, -2px);
+
+  box-shadow:
+    /* Face bevel */
+    inset 1px 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 2px 0 rgba(255, 255, 255, 0.65),
+    inset -2px -2px 3px rgba(116, 91, 50, 0.25),
+
+    /* Jade sides */
+    2px 0 0 var(--tile-side-light),
+    3px 1px 0 var(--tile-side),
+    4px 2px 0 var(--tile-side-mid),
+
+    0 2px 0 var(--tile-side-light),
+    1px 3px 0 var(--tile-side),
+    2px 4px 0 var(--tile-side-mid),
+    3px 5px 0 var(--tile-side-dark),
+    4px 6px 0 var(--tile-side-shadow),
+    5px 7px 0 var(--tile-side-deep),
+
+    /* Hover shadows */
+    9px 14px 11px rgba(0, 0, 0, 0.4),
+    14px 21px 24px rgba(0, 0, 0, 0.22);
+}
+
+.tile.selected {
+  z-index: 999999 !important;
+
+  outline: 3px solid #ffd43b;
+  outline-offset: 2px;
+
+  filter: brightness(1.08);
+
+  transform:
+    perspective(1200px)
+    rotateX(2deg)
+    rotateY(-1.5deg)
+    translate(-3px, -6px);
+
+  box-shadow:
+    /* Face bevel */
+    inset 1px 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 2px 0 rgba(255, 255, 255, 0.65),
+    inset -2px -2px 3px rgba(116, 91, 50, 0.25),
+
+    /* Jade sides */
+    2px 0 0 var(--tile-side-light),
+    3px 1px 0 var(--tile-side),
+    4px 2px 0 var(--tile-side-mid),
+
+    0 2px 0 var(--tile-side-light),
+    1px 3px 0 var(--tile-side),
+    2px 4px 0 var(--tile-side-mid),
+    3px 5px 0 var(--tile-side-dark),
+    4px 6px 0 var(--tile-side-shadow),
+    5px 7px 0 var(--tile-side-deep),
+
+    /* Selected shadows */
+    10px 18px 14px rgba(0, 0, 0, 0.45),
+    16px 26px 30px rgba(0, 0, 0, 0.28);
+}
+
+/* -----------------------------
+   Hint
+----------------------------- */
+
+.tile.hinted {
+  outline: 4px solid #ffd54a;
+  outline-offset: 4px;
+
+  animation: hintPulse 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes hintPulse {
+  from {
+    filter: brightness(1);
+  }
+
+  to {
+    filter: brightness(1.3);
+  }
+}
+</style>
 </head>
 <body>
-  <main>
-    <h1 id="gameTitle">Mahjong Solitaire</h1>
+<main>
+  <h1 id="gameTitle">Mahjong Solitaire</h1>
 
-    <div class="toolbar">
-      <button id="newGameBtn" type="button"></button>
-      <button id="restartBtn" type="button"></button>
-      <button id="undoBtn" type="button"></button>
-      <button id="hintBtn" type="button"></button>
+  <div class="toolbar">
+    <button id="newGameBtn" type="button"></button>
+    <button id="restartBtn" type="button"></button>
+    <button id="undoBtn" type="button"></button>
+    <button id="hintBtn" type="button"></button>
 
-      <label
-        for="languageSelect"
-        id="languageLabel"
-      ></label>
+    <label
+      for="languageSelect"
+      id="languageLabel"
+    ></label>
 
-      <select id="languageSelect">
-        <option value="en">English</option>
-        <option value="es">Español</option>
-        <option value="zh-Hant">中文</option>
-      </select>
+    <select id="languageSelect">
+      <option value="en">English</option>
+      <option value="es">Español</option>
+      <option value="zh-Hant">中文</option>
+    </select>
 
-      <span class="status">
-        <span id="remainingLabel"></span>
-        <strong id="remainingCount">144</strong>
-      </span>
-    </div>
+    <span class="status">
+      <span id="remainingLabel"></span>
+      <strong id="remainingCount">144</strong>
+    </span>
+  </div>
 
+  <div
+    id="message"
+    class="message"
+    role="status"
+    aria-live="polite"
+  ></div>
+
+  <div id="boardScaler" class="board-scaler">
     <div
-      id="message"
-      class="message"
-      role="status"
-      aria-live="polite"
+      id="gameBoard"
+      class="wide-board"
+      aria-label="Mahjong Solitaire board"
     ></div>
+  </div>
+</main>
+<script>
+"use strict";
 
-    <div id="boardScaler" class="board-scaler">
-      <div
-        id="gameBoard"
-        class="wide-board"
-        aria-label="Mahjong Solitaire board"
-      ></div>
-    </div>
-  </main>
-  <script>
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js");
-      });
+const translations = {
+  "en": {
+    "title": "Mahjong Solitaire",
+    "newGame": "New Game",
+    "restart": "Restart",
+    "undo": "Undo",
+    "hint": "Hint",
+    "language": "Language",
+    "remaining": "Remaining:",
+    "selectMatch": "Select a matching tile.",
+    "notMatch": "Those tiles do not match.",
+    "noHint": "No matching moves available.",
+    "won": "You won!"
+  },
+  "es": {
+    "title": "Mahjong Solitario",
+    "newGame": "Nueva partida",
+    "restart": "Reiniciar",
+    "undo": "Deshacer",
+    "hint": "Pista",
+    "language": "Idioma",
+    "remaining": "Restantes:",
+    "selectMatch": "Selecciona una ficha emparejable.",
+    "notMatch": "Esas fichas no emparejan.",
+    "noHint": "No hay movimientos disponibles.",
+    "won": "¡Has ganado!"
+  },
+  "zh-Hant": {
+    "title": "上海",
+    "newGame": "新遊戲",
+    "restart": "重新開始",
+    "undo": "悔棋",
+    "hint": "提示",
+    "language": "語言",
+    "remaining": "剩餘：",
+    "selectMatch": "請揀選一隻相同嘅牌",
+    "notMatch": "呢兩隻牌唔一樣",
+    "noHint": "已經冇牌行喇",
+    "won": "你贏咗喇！"
+  }
+};
+
+const board = document.getElementById("gameBoard");
+const boardScaler = document.getElementById("boardScaler");
+const message = document.getElementById("message");
+const remainingCount = document.getElementById("remainingCount");
+const newGameButton = document.getElementById("newGameBtn");
+const restartButton = document.getElementById("restartBtn");
+const undoButton = document.getElementById("undoBtn");
+const hintButton = document.getElementById("hintBtn");
+const titleElement = document.getElementById("gameTitle");
+const languageLabel = document.getElementById("languageLabel");
+const remainingLabel = document.getElementById("remainingLabel");
+const languageSelect = document.getElementById("languageSelect");
+
+const requiredElements = [
+  board,
+  boardScaler,
+  message,
+  remainingCount,
+  newGameButton,
+  restartButton,
+  undoButton,
+  hintButton,
+  titleElement,
+  languageLabel,
+  remainingLabel,
+  languageSelect
+];
+
+if (requiredElements.some(element => !element)) {
+  throw new Error(
+    "Mahjong Solitaire: one or more required HTML elements are missing."
+  );
+}
+
+const UNIT_X = 58;
+const UNIT_Y = 78;
+
+// Each higher layer shifts up and slightly left to reinforce the 3D stack.
+const LAYER_OFFSET_X = -6;
+const LAYER_OFFSET_Y = 10;
+
+const TILE_SPRITE_URL = "mahjong.svg";
+const WIDE_BOARD_WIDTH = 850;
+const WIDE_BOARD_HEIGHT = 650;
+const NARROW_BOARD_WIDTH = 500;
+const NARROW_BOARD_HEIGHT = 990;
+const NARROW_LAYOUT_BREAKPOINT = 700;
+
+let currentLanguage = "en";
+let currentBoardMode = "wide";
+let tiles = [];
+let startingTiles = [];
+let undoStack = [];
+let selectedTileId = null;
+let hintedTileIds = new Set();
+let hintTimeout = null;
+let resizeTimeout = null;
+
+const tileElements = new Map();
+
+const tileDefinitions = [
+  ["characters", "🀇", "character-1"],
+  ["characters", "🀈", "character-2"],
+  ["characters", "🀉", "character-3"],
+  ["characters", "🀊", "character-4"],
+  ["characters", "🀋", "character-5"],
+  ["characters", "🀌", "character-6"],
+  ["characters", "🀍", "character-7"],
+  ["characters", "🀎", "character-8"],
+  ["characters", "🀏", "character-9"],
+  ["bamboo", "🀐", "bamboo-1"],
+  ["bamboo", "🀑", "bamboo-2"],
+  ["bamboo", "🀒", "bamboo-3"],
+  ["bamboo", "🀓", "bamboo-4"],
+  ["bamboo", "🀔", "bamboo-5"],
+  ["bamboo", "🀕", "bamboo-6"],
+  ["bamboo", "🀖", "bamboo-7"],
+  ["bamboo", "🀗", "bamboo-8"],
+  ["bamboo", "🀘", "bamboo-9"],
+  ["balls", "🀙", "ball-1"],
+  ["balls", "🀚", "ball-2"],
+  ["balls", "🀛", "ball-3"],
+  ["balls", "🀜", "ball-4"],
+  ["balls", "🀝", "ball-5"],
+  ["balls", "🀞", "ball-6"],
+  ["balls", "🀟", "ball-7"],
+  ["balls", "🀠", "ball-8"],
+  ["balls", "🀡", "ball-9"],
+  ["winds", "🀀", "east"],
+  ["winds", "🀁", "south"],
+  ["winds", "🀂", "west"],
+  ["winds", "🀃", "north"],
+  ["dragons", "🀄", "red-dragon"],
+  ["dragons", "🀅", "green-dragon"],
+  ["dragons", "🀆", "white-dragon"],
+  ["seasons", "🀢", "spring"],
+  ["seasons", "🀣", "summer"],
+  ["seasons", "🀤", "autumn"],
+  ["seasons", "🀥", "winter"],
+  ["flowers", "🀦", "plum"],
+  ["flowers", "🀧", "orchid"],
+  ["flowers", "🀨", "chrysanthemum"],
+  ["flowers", "🀩", "bamboo-flower"]
+];
+
+function normalizeLanguage(language) {
+  if (!language) return null;
+
+  const normalized = language.trim().toLowerCase();
+
+  if (
+    normalized === "zh" ||
+    normalized === "zh-hant" ||
+    normalized.startsWith("zh-tw") ||
+    normalized.startsWith("zh-hk") ||
+    normalized.startsWith("zh-mo")
+  ) {
+    return "zh-Hant";
+  }
+
+  if (normalized === "es" || normalized.startsWith("es-")) return "es";
+  if (normalized === "en" || normalized.startsWith("en-")) return "en";
+
+  return null;
+}
+
+function getQueryLanguage() {
+  const queryLanguage = new URLSearchParams(window.location.search).get("lang");
+  return normalizeLanguage(queryLanguage);
+}
+
+function getBrowserLanguage() {
+  const browserLanguages =
+    Array.isArray(navigator.languages) && navigator.languages.length > 0
+      ? navigator.languages
+      : [navigator.language];
+
+  for (const language of browserLanguages) {
+    const normalizedLanguage = normalizeLanguage(language);
+    if (normalizedLanguage) return normalizedLanguage;
+  }
+
+  return "en";
+}
+
+function getSavedLanguage() {
+  try {
+    const savedLanguage = localStorage.getItem("mahjong-language");
+    if (savedLanguage && Object.hasOwn(translations, savedLanguage)) {
+      return savedLanguage;
     }
-  </script>
+  } catch {
+    // Storage can be unavailable; use the browser language instead.
+  }
+
+  return getBrowserLanguage();
+}
+
+function getInitialLanguage() {
+  return getQueryLanguage() || getSavedLanguage();
+}
+
+function translate(key) {
+  const selectedTranslations = translations[currentLanguage];
+
+  if (selectedTranslations && Object.hasOwn(selectedTranslations, key)) {
+    return selectedTranslations[key];
+  }
+
+  return translations.en[key] || key;
+}
+
+function updateLanguage() {
+  document.documentElement.lang = currentLanguage;
+  titleElement.textContent = translate("title");
+  newGameButton.textContent = translate("newGame");
+  restartButton.textContent = translate("restart");
+  undoButton.textContent = translate("undo");
+  languageLabel.textContent = translate("language");
+  remainingLabel.textContent = translate("remaining");
+  hintButton.textContent = translate("hint");
+  languageSelect.value = currentLanguage;
+
+  if (message.dataset.state === "select") {
+    message.textContent = translate("selectMatch");
+  } else if (message.dataset.state === "wrong") {
+    message.textContent =
+      message.dataset.messageKey === "noHint"
+        ? translate("noHint")
+        : translate("notMatch");
+  } else if (message.dataset.state === "won") {
+    message.textContent = translate("won");
+  }
+}
+
+languageSelect.addEventListener("change", event => {
+  currentLanguage = normalizeLanguage(event.target.value) || "en";
+
+  try {
+    localStorage.setItem("mahjong-language", currentLanguage);
+  } catch {
+    // Language selection still works for this page session.
+  }
+
+  updateLanguage();
+});
+
+function tileSpriteHref(symbol) {
+  return `${TILE_SPRITE_URL}#${encodeURIComponent(symbol)}`;
+}
+
+function shuffle(array) {
+  const result = [...array];
+
+  for (let index = result.length - 1; index > 0; index -= 1) {
+    const randomIndex = Math.floor(Math.random() * (index + 1));
+    [result[index], result[randomIndex]] = [
+      result[randomIndex],
+      result[index]
+    ];
+  }
+
+  return result;
+}
+
+function cloneTiles(source) {
+  return source.map(tile => ({ ...tile }));
+}
+
+function showMessage(text = "", state = "", messageKey = "") {
+  message.textContent = text;
+  message.dataset.state = state;
+  message.dataset.messageKey = messageKey;
+}
+
+function createLayoutPosition(id, x, y, z) {
+  return {
+    id,
+    x,
+    y,
+    z,
+    group: "",
+    symbol: "",
+    matchKey: "",
+    removed: false
+  };
+}
+
+function addLayoutLayer(layout, idStart, width, height, z, offsetX, offsetY) {
+  let id = idStart;
+
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      layout.push(
+        createLayoutPosition(id++, offsetX + x, offsetY + y, z)
+      );
+    }
+  }
+
+  return id;
+}
+
+function createWideLayout() {
+  const layout = [];
+  let id = 0;
+
+  id = addLayoutLayer(layout, id, 12, 6, 0, 1, 1);
+  id = addLayoutLayer(layout, id, 9, 4, 1, 2.5, 2);
+  id = addLayoutLayer(layout, id, 6, 4, 2, 4, 2);
+  addLayoutLayer(layout, id, 3, 4, 3, 5.5, 2);
+
+  return layout;
+}
+
+function createNarrowLayout() {
+  const layout = [];
+  let id = 0;
+
+  id = addLayoutLayer(layout, id, 8, 11, 0, 0, 0);
+  id = addLayoutLayer(layout, id, 6, 6, 1, 1, 2);
+  addLayoutLayer(layout, id, 4, 5, 2, 2, 3);
+
+  return layout;
+}
+
+function createLayoutForMode(mode) {
+  return mode === "narrow" ? createNarrowLayout() : createWideLayout();
+}
+
+function createPairPool() {
+  const pairs = [];
+
+  for (const [group, symbol, matchKey] of tileDefinitions) {
+    if (group !== "seasons" && group !== "flowers") {
+      const tile = { group, symbol, matchKey };
+      pairs.push([{ ...tile }, { ...tile }]);
+      pairs.push([{ ...tile }, { ...tile }]);
+    }
+  }
+
+  const seasons = tileDefinitions
+    .filter(([group]) => group === "seasons")
+    .map(([group, symbol, matchKey]) => ({ group, symbol, matchKey }));
+
+  const flowers = tileDefinitions
+    .filter(([group]) => group === "flowers")
+    .map(([group, symbol, matchKey]) => ({ group, symbol, matchKey }));
+
+  pairs.push(
+    [seasons[0], seasons[1]],
+    [seasons[2], seasons[3]],
+    [flowers[0], flowers[1]],
+    [flowers[2], flowers[3]]
+  );
+
+  return shuffle(pairs);
+}
+
+function overlaps(first, second) {
+  return (
+    first.x < second.x + 1 &&
+    first.x + 1 > second.x &&
+    first.y < second.y + 1 &&
+    first.y + 1 > second.y
+  );
+}
+
+function overlapsVertically(first, second) {
+  return first.y < second.y + 1 && first.y + 1 > second.y;
+}
+
+function isFree(tile, tileList) {
+  if (!tile || tile.removed) return false;
+
+  const covered = tileList.some(
+    other =>
+      !other.removed &&
+      other.id !== tile.id &&
+      other.z > tile.z &&
+      overlaps(tile, other)
+  );
+
+  if (covered) return false;
+
+  const leftBlocked = tileList.some(
+    other =>
+      !other.removed &&
+      other.id !== tile.id &&
+      other.z === tile.z &&
+      overlapsVertically(tile, other) &&
+      other.x + 1 <= tile.x &&
+      other.x + 1 > tile.x - 2
+  );
+
+  const rightBlocked = tileList.some(
+    other =>
+      !other.removed &&
+      other.id !== tile.id &&
+      other.z === tile.z &&
+      overlapsVertically(tile, other) &&
+      other.x >= tile.x + 1 &&
+      other.x < tile.x + 3
+  );
+
+  return !leftBlocked || !rightBlocked;
+}
+
+function createSolvableDeal(mode) {
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    const layout = createLayoutForMode(mode);
+    const pairs = createPairPool();
+    const activeIds = new Set(layout.map(tile => tile.id));
+    let failed = false;
+
+    while (activeIds.size > 0) {
+      const activeTiles = layout.filter(tile => activeIds.has(tile.id));
+      const freeTiles = activeTiles.filter(tile => isFree(tile, activeTiles));
+
+      if (freeTiles.length < 2 || pairs.length === 0) {
+        failed = true;
+        break;
+      }
+
+      const first = freeTiles[Math.floor(Math.random() * freeTiles.length)];
+      const alternatives = freeTiles.filter(tile => tile.id !== first.id);
+      const second =
+        alternatives[Math.floor(Math.random() * alternatives.length)];
+      const pair = pairs.pop();
+
+      Object.assign(first, pair[0]);
+      Object.assign(second, pair[1]);
+
+      activeIds.delete(first.id);
+      activeIds.delete(second.id);
+    }
+
+    if (!failed) return layout;
+  }
+
+  const fallback = createLayoutForMode(mode);
+  const physicalTiles = [];
+
+  for (const [group, symbol, matchKey] of tileDefinitions) {
+    const copies = group === "seasons" || group === "flowers" ? 1 : 4;
+
+    for (let index = 0; index < copies; index += 1) {
+      physicalTiles.push({ group, symbol, matchKey });
+    }
+  }
+
+  shuffle(physicalTiles).forEach((tile, index) => {
+    Object.assign(fallback[index], tile);
+  });
+
+  return fallback;
+}
+
+function getBoardDimensions() {
+  return currentBoardMode === "narrow"
+    ? { width: NARROW_BOARD_WIDTH, height: NARROW_BOARD_HEIGHT }
+    : { width: WIDE_BOARD_WIDTH, height: WIDE_BOARD_HEIGHT };
+}
+
+function updateBoardScale() {
+  const dimensions = getBoardDimensions();
+  const availableWidth = Math.max(0, document.documentElement.clientWidth - 40);
+  const scale = Math.min(1, availableWidth / dimensions.width);
+
+  board.style.transform = scale < 1 ? `scale(${scale})` : "";
+  boardScaler.style.width = `${Math.ceil(dimensions.width * scale)}px`;
+  boardScaler.style.height = `${Math.ceil(dimensions.height * scale)}px`;
+}
+
+/*
+ * Resizing never changes the layout or replaces the game. The layout is
+ * selected only when newGame() is explicitly called.
+ */
+function scheduleScaleUpdate() {
+  window.clearTimeout(resizeTimeout);
+  resizeTimeout = window.setTimeout(updateBoardScale, 100);
+}
+
+window.addEventListener("resize", scheduleScaleUpdate);
+window.addEventListener("orientationchange", scheduleScaleUpdate);
+
+function createTileContent(tile) {
+  const content = document.createElement("span");
+  content.className = "tile-content";
+
+  const tileSvg = document.createElementNS(
+    "http://www.w3.org/2000/svg",
+    "svg"
+  );
+  tileSvg.setAttribute("class", "tile-image");
+  tileSvg.setAttribute("aria-hidden", "true");
+  tileSvg.setAttribute("focusable", "false");
+
+  const useElement = document.createElementNS(
+    "http://www.w3.org/2000/svg",
+    "use"
+  );
+  useElement.setAttribute("href", tileSpriteHref(tile.symbol));
+
+  tileSvg.appendChild(useElement);
+  content.appendChild(tileSvg);
+
+  return content;
+}
+
+function createTileElement(tile) {
+  const element = document.createElement("button");
+  element.type = "button";
+  element.className = `tile ${tile.group} ${tile.matchKey}`;
+  element.appendChild(createTileContent(tile));
+  element.setAttribute("aria-label", `${tile.group} ${tile.matchKey}`);
+
+  // Horizontal cascade: higher layers shift slightly left.
+  element.style.left = `${tile.x * UNIT_X + tile.z * LAYER_OFFSET_X}px`;
+
+  // Vertical cascade: higher layers shift slightly up.
+  element.style.top = `${tile.y * UNIT_Y - tile.z * LAYER_OFFSET_Y}px`;
+
+  element.style.zIndex =
+    tile.z * 100000 + Math.round(tile.y * 1000) + Math.round(tile.x);
+
+  element.addEventListener("click", () => selectTile(tile.id));
+
+  tileElements.set(tile.id, element);
+  return element;
+}
+
+function render() {
+  const visibleTiles = tiles.filter(tile => !tile.removed);
+  const visibleIds = new Set(visibleTiles.map(tile => tile.id));
+
+  for (const [id, element] of tileElements) {
+    if (!visibleIds.has(id)) {
+      element.remove();
+      tileElements.delete(id);
+    }
+  }
+
+  for (const tile of visibleTiles) {
+    const element = tileElements.get(tile.id) || createTileElement(tile);
+
+    element.classList.toggle("selected", tile.id === selectedTileId);
+    element.classList.toggle("hinted", hintedTileIds.has(tile.id));
+
+    if (!element.isConnected) board.appendChild(element);
+  }
+
+  remainingCount.textContent = String(visibleTiles.length);
+  undoButton.disabled = undoStack.length === 0;
+}
+
+function tilesMatch(first, second) {
+  if (!first || !second) return false;
+
+  if (first.group === "seasons" && second.group === "seasons") return true;
+  if (first.group === "flowers" && second.group === "flowers") return true;
+
+  return first.matchKey === second.matchKey;
+}
+
+function clearHintTimer() {
+  if (hintTimeout !== null) {
+    window.clearTimeout(hintTimeout);
+    hintTimeout = null;
+  }
+}
+
+function selectTile(id) {
+  clearHintTimer();
+  hintedTileIds.clear();
+
+  const tile = tiles.find(item => item.id === id);
+  if (!tile || tile.removed || !isFree(tile, tiles)) return;
+
+  if (selectedTileId !== null) {
+    const oldTile = tiles.find(item => item.id === selectedTileId);
+
+    if (!oldTile || oldTile.removed || !isFree(oldTile, tiles)) {
+      selectedTileId = null;
+    }
+  }
+
+  if (selectedTileId === null) {
+    selectedTileId = id;
+    showMessage(translate("selectMatch"), "select");
+    render();
+    return;
+  }
+
+  if (selectedTileId === id) {
+    selectedTileId = null;
+    showMessage();
+    render();
+    return;
+  }
+
+  const first = tiles.find(item => item.id === selectedTileId);
+
+  if (!first) {
+    selectedTileId = null;
+    showMessage();
+    render();
+    return;
+  }
+
+  if (tilesMatch(first, tile)) {
+    undoStack.push(cloneTiles(tiles));
+    first.removed = true;
+    tile.removed = true;
+    selectedTileId = null;
+    showMessage();
+    render();
+
+    if (tiles.every(item => item.removed)) {
+      showMessage(translate("won"), "won");
+    }
+
+    return;
+  }
+
+  selectedTileId = id;
+  showMessage(translate("notMatch"), "wrong");
+  render();
+}
+
+function findHint() {
+  const freeTiles = tiles.filter(
+    tile => !tile.removed && isFree(tile, tiles)
+  );
+
+  for (let firstIndex = 0; firstIndex < freeTiles.length; firstIndex += 1) {
+    for (
+      let secondIndex = firstIndex + 1;
+      secondIndex < freeTiles.length;
+      secondIndex += 1
+    ) {
+      const first = freeTiles[firstIndex];
+      const second = freeTiles[secondIndex];
+
+      if (tilesMatch(first, second)) return [first, second];
+    }
+  }
+
+  return null;
+}
+
+function showHint() {
+  clearHintTimer();
+  hintedTileIds.clear();
+
+  const hint = findHint();
+
+  if (!hint) {
+    showMessage(translate("noHint"), "wrong", "noHint");
+    render();
+    return;
+  }
+
+  hintedTileIds.add(hint[0].id);
+  hintedTileIds.add(hint[1].id);
+  showMessage();
+  render();
+
+  hintTimeout = window.setTimeout(() => {
+    hintedTileIds.clear();
+    hintTimeout = null;
+    render();
+  }, 2000);
+}
+
+function newGame() {
+  clearHintTimer();
+
+  currentBoardMode =
+    window.innerWidth < NARROW_LAYOUT_BREAKPOINT ? "narrow" : "wide";
+
+  board.classList.toggle("narrow-board", currentBoardMode === "narrow");
+  board.classList.toggle("wide-board", currentBoardMode === "wide");
+
+  tiles = createSolvableDeal(currentBoardMode);
+  startingTiles = cloneTiles(tiles);
+  undoStack = [];
+  selectedTileId = null;
+  hintedTileIds.clear();
+  tileElements.clear();
+
+  board.replaceChildren();
+  updateBoardScale();
+  showMessage();
+  render();
+}
+
+function restartGame() {
+  if (startingTiles.length === 0) {
+    newGame();
+    return;
+  }
+
+  clearHintTimer();
+  tiles = cloneTiles(startingTiles);
+  undoStack = [];
+  selectedTileId = null;
+  hintedTileIds.clear();
+  showMessage();
+  render();
+}
+
+function undoMove() {
+  if (undoStack.length === 0) return;
+
+  clearHintTimer();
+  tiles = undoStack.pop();
+  selectedTileId = null;
+  hintedTileIds.clear();
+  showMessage();
+  render();
+}
+
+newGameButton.addEventListener("click", newGame);
+restartButton.addEventListener("click", restartGame);
+undoButton.addEventListener("click", undoMove);
+hintButton.addEventListener("click", showHint);
+
+currentLanguage = getInitialLanguage();
+updateLanguage();
+
+newGame();
+</script>
 </body>
 </html>

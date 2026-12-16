@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shisen-sho</title>
+<link rel="preload" href="/mahjong/mahjong.svg" as="image" type="image/svg+xml">
+<style>
+:root {
+  --tile-width: 58px;
+  --tile-height: 78px;
+  --cell-width: 62px;
+  --cell-height: 82px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  overflow-x: hidden;
+  color: white;
+  text-align: center;
+  font-family: "Iowan Old Style", "Palatino Linotype", serif;
+  background: radial-gradient(circle at center, #278c53, #12683a 58%, #083d23);
+}
+
+main { width: 100%; padding: 16px 10px; touch-action: manipulation; }
+
+h1 {
+  margin: 0 0 12px;
+  font-size: 2rem;
+  text-shadow: 0 2px 3px #0006;
+}
+
+.toolbar {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+button, select {
+  border: 1px solid #999;
+  border-radius: 5px;
+  padding: 8px 12px;
+  background: #f4f4f4;
+  color: #222;
+  font: inherit;
+}
+
+button { cursor: pointer; }
+button:hover:not(:disabled) { background: white; }
+button:disabled { cursor: not-allowed; opacity: .5; }
+select { cursor: pointer; }
+
+.status { white-space: nowrap; }
+
+.message {
+  min-height: 26px;
+  color: #fff1a0;
+  font-weight: bold;
+  text-shadow: 0 1px 2px #000;
+}
+
+.board-scaler { position: relative; margin: 0 auto; }
+
+#gameBoard {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  transform-origin: top left;
+  padding: 4px;
+  border: 5px solid #653419;
+  border-radius: 9px;
+  background:
+    linear-gradient(135deg, #ffffff09 25%, transparent 25%) 0 0 / 20px 20px,
+    linear-gradient(315deg, #ffffff09 25%, transparent 25%) 0 0 / 20px 20px,
+    #176b3d;
+  box-shadow:
+    inset 0 0 0 3px #d5a45c,
+    inset 0 0 30px #0004,
+    0 12px 28px #0006;
+}
+
+#gameBoard.narrow-board {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.tile {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: var(--tile-width);
+  height: var(--tile-height);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  appearance: none;
+  background: linear-gradient(155deg, #fffef5, #f8f1dc 40%, #e8ddc2 78%, #d6c7a7);
+  color: #222;
+  font-family: "Noto Sans Symbols 2", "Segoe UI Symbol", sans-serif;
+  font-size: 40px;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  box-shadow:
+    inset 1px 1px 0 #fff,
+    inset 0 2px 0 #ffffffa6,
+    inset -2px -2px 3px #745b3e40,
+    2px 0 0 #63b18d,
+    3px 1px 0 #3d8f6d,
+    4px 2px 0 #327d5d,
+    0 2px 0 #63b18d,
+    1px 3px 0 #3d8f6d,
+    2px 4px 0 #327d5d,
+    3px 5px 0 #286c51,
+    4px 6px 0 #205b43,
+    5px 7px 0 #174c39,
+    7px 10px 9px #0006;
+  transform: perspective(1200px) rotateX(2deg) rotateY(-1.5deg);
+  transition: transform .12s ease, filter .12s ease, outline .12s ease;
+}
+
+.tile:hover {
+  filter: brightness(1.06);
+  transform: perspective(1200px) rotateX(2deg) rotateY(-1.5deg) translate(-1px, -2px);
+}
+
+.tile.selected {
+  z-index: 999999 !important;
+  outline: 3px solid #ffd43b;
+  outline-offset: 2px;
+  transform: perspective(1200px) rotateX(2deg) rotateY(-1.5deg) translate(-3px, -6px);
+}
+
+.tile.hinted {
+  outline: 4px solid #ffd54a;
+  outline-offset: 4px;
+  animation: pulse .7s ease-in-out infinite alternate;
+}
+
+.tile svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 4px;
+  pointer-events: none;
+}
+
+.instructions {
+  display: inline-block;
+  margin: 12px auto 0;
+  padding-left: 22px;
+  text-align: left;
+  line-height: 1.5;
+}
+
+@keyframes pulse {
+  to { filter: brightness(1.3); }
+}
+</style>
+</head>
+
+<body>
+<main>
+  <h1 id="title">Shisen-sho</h1>
+
+  <div class="toolbar">
+    <button id="newGame" type="button">New Game</button>
+    <button id="restart" type="button">Restart</button>
+    <button id="undo" type="button" disabled>Undo</button>
+    <button id="hint" type="button">Hint</button>
+
+    <label for="language" id="languageLabel">Language</label>
+    <select id="language">
+      <option value="en">English</option>
+      <option value="es">Español</option>
+      <option value="zh-Hant">中文</option>
+    </select>
+
+    <span class="status">
+      <span id="remainingLabel">Remaining:</span>
+      <strong id="remaining">136</strong>
+    </span>
+  </div>
+
+  <div id="message" class="message" role="status" aria-live="polite"></div>
+  <div id="boardScaler" class="board-scaler">
+    <div id="gameBoard" aria-label="Shisen-sho board"></div>
+  </div>
+  
+  <ul class="instructions" aria-label="Game instructions">
+    <li id="instructionMatch"></li>
+    <li id="instructionPath"></li>
+    <li id="instructionClear"></li>
+    <li id="instructionTools"></li>
+  </ul> 
+</main>
+
+<script>
+"use strict";
+
+const TILE_W = 58;
+const TILE_H = 78;
+const CELL_W = 62;
+const CELL_H = 82;
+const BREAKPOINT = 700;
+
+const boardSeeds = [
+  ["qtkKbGsvqWzuXwXZz","lLcEBfTUjxVpQtyYy","gCA@9DdRhHmnvTYxZ","ne830^IiJFSNRKOoV",
+    "Oa#40389CbfLMHPWw","rmA!54$@%aceEFgoU","Jih76562!BD%dPpru","NMQlGI^1127#$jkSs"],
+  ["oqMFmqWUhDBtYzZxT","lfEdoORZIn9bvWyvQ","ytLBP93Aae86HNjKn","Srfa0%21$##!5CEsO",
+    "XwQGD@@^674!$2cpu","VuTK5^%bJGg10dhik","pNmC74gelRi3jULXz","kJHcA8MFwrxISYPsV"],
+  ["nzyZvxeNUYRklwpvz","mtspufQMTcQbJhiqr","aywqoVOGnSH0EFILR","tuxkjPIC78729KXsW",
+    "dmhLED896#5^Abcfg","olWUM32^%#%$1BPTS","rgXJK51$4CD@0FHij","NOYAB6!@3GZ!4adVe"],
+  ["xMziLOGETrZyFtujq","wNgXKHNCSxnoGzpVD","bYWQ094BJdU^LIefa","skrVD337621!%$50A",
+    "efhJI4RFc5%!MCRSv","locaY7ABPK8$26QWw","pymdn8jZU9b#TEghi","vuOP#^stq@1@XHlkm"],
+  ["0OpZ2fC!%$#@NlGmv","uPdY3cT!^12#$5Fgh","UJI96MB@34768VHWi","CA8754^%1DJLOXPen",
+    "DLKIHNF9AZKhSjQdw","EotgQbB0MTUekpxoy","irnmRXWERaqfsqtyz","VjszkaYGSlrwbvucx"],
+  ["eZYFdutFfjkpGbRmq","pxoGXwxEMNnyHaSlr","wzyQhvKCLVoqAJOIh","XVTPLDBAeUWg7805^",
+    "icaRYO97IKM46ENCZ","jsrdnPJ16431289Bz","vumfiWQ#DS5@%$#23","tlUgsbc@HTk!0^!$%"]
+];
+
+const translations = {
+  en: {
+    title: "Shisen-sho", newGame: "New Game", restart: "Restart",
+    undo: "Undo", hint: "Hint", language: "Language",
+    remaining: "Remaining:", select: "Select a matching tile.",
+    wrong: "Those tiles do not match or have no clear path.",
+    noHint: "No matching moves available.", won: "You won!",
+    instructionMatch: "Match two identical tiles.",
+    instructionPath: "A clear path between them can have no more than two turns.",
+    instructionClear: "Remove all tiles to win.",
+    instructionTools: "Use Hint to find a move or Undo to take back your last match."
+  },
+  es: {
+    title: "Shisen-sho", newGame: "Nueva partida", restart: "Reiniciar",
+    undo: "Deshacer", hint: "Pista", language: "Idioma",
+    remaining: "Restantes:", select: "Selecciona una ficha para emparejar.",
+    wrong: "Esas fichas no coinciden o no tienen un camino despejado.",
+    noHint: "No hay movimientos disponibles.", won: "¡Has ganado!",
+    instructionMatch: "Empareja dos fichas iguales.",
+    instructionPath: "El camino libre entre ellas puede tener como máximo dos giros.",
+    instructionClear: "Elimina todas las fichas para ganar.",
+    instructionTools: "Usa Pista para encontrar una jugada o Deshacer para dar marcha atrás."
+  },
+  "zh-Hant": {
+    title: "四川省", newGame: "新遊戲", restart: "重新開始",
+    undo: "悔棋", hint: "提示", language: "語言",
+    remaining: "剩餘：", select: "請選擇一隻牌嚟配對。",
+    wrong: "呢兩隻牌唔一樣，或者路徑被阻擋。",
+    noHint: "已經冇牌行喇。", won: "你贏咗喇！",
+    instructionMatch: "配對兩隻相同嘅牌。",
+    instructionPath: "兩隻牌之間嘅路徑最多可以轉兩次彎。",
+    instructionClear: "清除所有牌就贏喇。",
+    instructionTools: "用「提示」搵出可行嘅配對，或用「悔棋」還原上一手。"
+  }
+};
+
+const tileDefinitions = [
+  ...["🀇","🀈","🀉","🀊","🀋","🀌","🀍","🀎","🀏"]
+    .map((symbol, i) => ({ group: "characters", symbol, matchKey: `character-${i + 1}` })),
+  ...["🀐","🀑","🀒","🀓","🀔","🀕","🀖","🀗","🀘"]
+    .map((symbol, i) => ({ group: "bamboo", symbol, matchKey: `bamboo-${i + 1}` })),
+  ...["🀙","🀚","🀛","🀜","🀝","🀞","🀟","🀠","🀡"]
+    .map((symbol, i) => ({ group: "balls", symbol, matchKey: `ball-${i + 1}` })),
+  { group: "winds", symbol: "🀀", matchKey: "east" },
+  { group: "winds", symbol: "🀁", matchKey: "south" },
+  { group: "winds", symbol: "🀂", matchKey: "west" },
+  { group: "winds", symbol: "🀃", matchKey: "north" },
+  { group: "dragons", symbol: "🀄", matchKey: "red-dragon" },
+  { group: "dragons", symbol: "🀅", matchKey: "green-dragon" },
+  { group: "dragons", symbol: "🀆", matchKey: "white-dragon" }
+];
+
+const $ = id => document.getElementById(id);
+const board = $("gameBoard");
+const scaler = $("boardScaler");
+const message = $("message");
+const remaining = $("remaining");
+const undoButton = $("undo");
+
+const pathLayer = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+pathLayer.setAttribute("aria-hidden", "true");
+Object.assign(pathLayer.style, {
+  position: "absolute",
+  inset: "0",
+  width: "100%",
+  height: "100%",
+  overflow: "visible",
+  pointerEvents: "none",
+  zIndex: "1000000"
+});
+board.appendChild(pathLayer);
+
+function getInitialLanguage() {
+  const supported = ["en", "es", "zh-Hant"];
+  const normalize = value => {
+    const code = String(value || "").toLowerCase();
+
+    if (code === "zh" || code.startsWith("zh-")) return "zh-Hant";
+    if (code === "es" || code.startsWith("es-")) return "es";
+    if (code === "en" || code.startsWith("en-")) return "en";
+
+    return null;
+  };
+
+  // A valid ?lang= value takes priority.
+  const queryLanguage = normalize(
+    new URLSearchParams(window.location.search).get("lang")
+  );
+  if (queryLanguage && supported.includes(queryLanguage)) return queryLanguage;
+
+  // Otherwise, use the first supported browser preference.
+  const preferences = navigator.languages?.length
+    ? navigator.languages
+    : [navigator.language];
+
+  for (const preference of preferences) {
+    const browserLanguage = normalize(preference);
+    if (browserLanguage && supported.includes(browserLanguage)) {
+      return browserLanguage;
+    }
+  }
+
+  return "en";
+}
+
+let language = getInitialLanguage();
+let mode = "wide";
+let tiles = [];
+let startingTiles = [];
+let undoStack = [];
+let selectedId = null;
+let hintTimer = null;
+let pathTimer = null;
+let hintedIds = new Set();
+
+function t(key) {
+  return translations[language][key] || translations.en[key];
+}
+
+function setMessage(key = "") {
+  message.dataset.key = key;
+  message.textContent = key ? t(key) : "";
+}
+
+function updateLanguage() {
+  document.documentElement.lang = language;
+  $("title").textContent = t("title");
+  $("newGame").textContent = t("newGame");
+  $("restart").textContent = t("restart");
+  $("undo").textContent = t("undo");
+  $("hint").textContent = t("hint");
+  $("instructionMatch").textContent = t("instructionMatch");
+  $("instructionPath").textContent = t("instructionPath");
+  $("instructionClear").textContent = t("instructionClear");
+  $("instructionTools").textContent = t("instructionTools");
+  $("languageLabel").textContent = t("language");
+  $("remainingLabel").textContent = t("remaining");
+  $("language").value = language;
+
+  if (message.dataset.key) setMessage(message.dataset.key);
+}
+
+function shuffle(array) {
+  const result = [...array];
+
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+
+  return result;
+}
+
+function validateSeed(seed, index) {
+  if (!Array.isArray(seed) || seed.length !== 8) {
+    throw new Error(`Seed ${index + 1} must have exactly 8 rows.`);
+  }
+
+  const counts = new Map();
+
+  seed.forEach((row, rowIndex) => {
+    if (typeof row !== "string" || [...row].length !== 17) {
+      throw new Error(`Seed ${index + 1}, row ${rowIndex + 1} must have exactly 17 characters.`);
+    }
+
+    for (const character of row) {
+      counts.set(character, (counts.get(character) || 0) + 1);
+    }
+  });
+
+  const invalid = [...counts].filter(([, count]) => count !== 2);
+  if (invalid.length) {
+    throw new Error(`Seed ${index + 1}: every character must occur exactly twice.`);
+  }
+}
+
+function getShuffledSeed() {
+  const index = Math.floor(Math.random() * boardSeeds.length);
+  validateSeed(boardSeeds[index], index);
+
+  const grid = boardSeeds[index].map(row => [...row]);
+
+  if (Math.random() < 0.5) {
+    for (const row of grid) row.reverse();
+  }
+  if (Math.random() < 0.5) grid.reverse();
+
+  return grid;
+}
+
+function getDimensions() {
+  return mode === "narrow"
+    ? { columns: 8, rows: 17 }
+    : { columns: 17, rows: 8 };
+}
+
+function makeDeal() {
+  const wideGrid = getShuffledSeed();
+  const keys = [...new Set(wideGrid.flat())];
+
+  if (keys.length !== 68) {
+    throw new Error(`Each seed must contain 68 distinct pair keys; found ${keys.length}.`);
+  }
+
+  const faces = shuffle(tileDefinitions);
+  const shuffledKeys = shuffle(keys);
+  const keyToTile = new Map();
+
+  faces.forEach((face, index) => {
+    keyToTile.set(shuffledKeys[index * 2], face);
+    keyToTile.set(shuffledKeys[index * 2 + 1], face);
+  });
+
+  const grid = mode === "narrow"
+    ? wideGrid[0].map((_, x) => wideGrid.map(row => row[x]))
+    : wideGrid;
+
+  return grid.flatMap((row, y) =>
+    row.map((key, x) => ({
+      id: y * row.length + x,
+      x, y, key,
+      ...keyToTile.get(key),
+      removed: false
+    }))
+  );
+}
+
+function updateScale() {
+  const { columns, rows } = getDimensions();
+  const extra = mode === "narrow" ? 8 : 18;
+  const width = columns * CELL_W + extra;
+  const height = rows * CELL_H + extra;
+  const scale = Math.min(1, innerWidth / width, innerHeight / height);
+
+  board.style.width = `${width}px`;
+  board.style.height = `${height}px`;
+  board.style.transform = `scale(${scale})`;
+  scaler.style.width = `${width * scale}px`;
+  scaler.style.height = `${height * scale}px`;
+}
+
+function makeTileElement(tile) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = `tile ${tile.group} ${tile.matchKey}`;
+  button.setAttribute("aria-label", `${tile.group} ${tile.matchKey}`);
+  button.style.left = `${4 + tile.x * CELL_W}px`;
+  button.style.top = `${4 + tile.y * CELL_H}px`;
+  button.style.zIndex = String(tile.y * 100 + tile.x);
+
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", `/mahjong/mahjong.svg#${encodeURIComponent(tile.symbol)}`);
+  svg.appendChild(use);
+  button.appendChild(svg);
+
+  button.addEventListener("click", () => selectTile(tile.id));
+  return button;
+}
+
+function render() {
+  board.querySelectorAll(".tile").forEach(element => element.remove());
+
+  for (const tile of tiles) {
+    if (tile.removed) continue;
+
+    const element = makeTileElement(tile);
+    element.classList.toggle("selected", tile.id === selectedId);
+    element.classList.toggle("hinted", hintedIds.has(tile.id));
+    board.appendChild(element);
+  }
+
+  remaining.textContent = String(tiles.filter(tile => !tile.removed).length);
+  undoButton.disabled = undoStack.length === 0;
+}
+
+function findPath(first, second) {
+  const { columns, rows } = getDimensions();
+  const occupied = new Set(
+    tiles
+      .filter(tile => !tile.removed && tile.id !== first.id && tile.id !== second.id)
+      .map(tile => `${tile.x},${tile.y}`)
+  );
+
+  const directions = [
+    { x: 1, y: 0 }, { x: -1, y: 0 },
+    { x: 0, y: 1 }, { x: 0, y: -1 }
+  ];
+
+  const queue = [{
+    x: first.x, y: first.y,
+    direction: -1, turns: 0, path: []
+  }];
+  const visited = new Set();
+
+  while (queue.length) {
+    const current = queue.shift();
+
+    for (let direction = 0; direction < directions.length; direction++) {
+      const turns =
+        current.direction === -1 || current.direction === direction
+          ? current.turns
+          : current.turns + 1;
+
+      if (turns > 2) continue;
+
+      const step = directions[direction];
+      const x = current.x + step.x;
+      const y = current.y + step.y;
+
+      if (x === second.x && y === second.y) {
+        return [{ x: first.x, y: first.y }, ...current.path, { x, y }];
+      }
+
+      if (x < -1 || x > columns || y < -1 || y > rows) continue;
+
+      const insideBoard = x >= 0 && x < columns && y >= 0 && y < rows;
+      if (insideBoard && occupied.has(`${x},${y}`)) continue;
+
+      const key = `${x},${y},${direction},${turns}`;
+      if (visited.has(key)) continue;
+      visited.add(key);
+
+      queue.push({
+        x, y, direction, turns,
+        path: [...current.path, { x, y }]
+      });
+    }
+  }
+
+  return null;
+}
+
+function drawPath(path, color, duration) {
+  clearTimeout(pathTimer);
+  pathLayer.replaceChildren();
+
+  const points = path.map(point =>
+    `${4 + point.x * CELL_W + TILE_W / 2},${4 + point.y * CELL_H + TILE_H / 2}`
+  );
+
+  const line = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+  line.setAttribute("points", points.join(" "));
+  line.setAttribute("fill", "none");
+  line.setAttribute("stroke", color);
+  line.setAttribute("stroke-width", "5");
+  line.setAttribute("stroke-linecap", "round");
+  line.setAttribute("stroke-linejoin", "round");
+  line.setAttribute("filter", "drop-shadow(0 1px 2px #000)");
+  pathLayer.appendChild(line);
+
+  pathTimer = setTimeout(() => pathLayer.replaceChildren(), duration);
+}
+
+function clearHint() {
+  clearTimeout(hintTimer);
+  hintTimer = null;
+  hintedIds.clear();
+}
+
+function selectTile(id) {
+  clearHint();
+
+  const tile = tiles.find(item => item.id === id && !item.removed);
+  if (!tile) return;
+
+  if (selectedId === null) {
+    selectedId = id;
+    setMessage("select");
+    render();
+    return;
+  }
+
+  if (selectedId === id) {
+    selectedId = null;
+    setMessage();
+    render();
+    return;
+  }
+
+  const first = tiles.find(item => item.id === selectedId);
+  const path = first && first.matchKey === tile.matchKey
+    ? findPath(first, tile)
+    : null;
+
+  if (path) {
+    drawPath(path, "#60ff9b", 900);
+    undoStack.push(tiles.map(item => ({ ...item })));
+    first.removed = true;
+    tile.removed = true;
+    selectedId = null;
+    setMessage(tiles.every(item => item.removed) ? "won" : "");
+  } else {
+    selectedId = id;
+    setMessage("wrong");
+  }
+
+  render();
+}
+
+function findHint() {
+  const active = tiles.filter(tile => !tile.removed);
+
+  for (let i = 0; i < active.length; i++) {
+    for (let j = i + 1; j < active.length; j++) {
+      if (active[i].key === active[j].key) {
+        const path = findPath(active[i], active[j]);
+        if (path) return { pair: [active[i], active[j]], path };
+      }
+    }
+  }
+
+  return null;
+}
+
+function newGame() {
+  clearHint();
+  clearTimeout(pathTimer);
+  pathLayer.replaceChildren();
+
+  mode = innerWidth < innerHeight ? "narrow" : "wide";
+  board.classList.toggle("narrow-board", mode === "narrow");
+
+  try {
+    tiles = makeDeal();
+  } catch (error) {
+    board.querySelectorAll(".tile").forEach(element => element.remove());
+    setMessage();
+    remaining.textContent = "0";
+    console.error(error);
+    alert(error.message);
+    return;
+  }
+
+  startingTiles = tiles.map(tile => ({ ...tile }));
+  undoStack = [];
+  selectedId = null;
+  setMessage();
+  updateScale();
+  render();
+}
+
+$("language").addEventListener("change", event => {
+  language = event.target.value;
+  updateLanguage();
+});
+
+$("newGame").addEventListener("click", newGame);
+
+$("restart").addEventListener("click", () => {
+  clearHint();
+  clearTimeout(pathTimer);
+  pathLayer.replaceChildren();
+  tiles = startingTiles.map(tile => ({ ...tile }));
+  undoStack = [];
+  selectedId = null;
+  setMessage();
+  render();
+});
+
+$("undo").addEventListener("click", () => {
+  if (!undoStack.length) return;
+
+  clearHint();
+  clearTimeout(pathTimer);
+  pathLayer.replaceChildren();
+  tiles = undoStack.pop();
+  selectedId = null;
+  setMessage();
+  render();
+});
+
+$("hint").addEventListener("click", () => {
+  clearHint();
+
+  const hint = findHint();
+  if (!hint) {
+    setMessage("noHint");
+    return;
+  }
+
+  setMessage();
+  hintedIds = new Set(hint.pair.map(tile => tile.id));
+  drawPath(hint.path, "#ffd54a", 1800);
+  render();
+
+  hintTimer = setTimeout(() => {
+    hintedIds.clear();
+    render();
+  }, 1800);
+});
+
+window.addEventListener("resize", () => {
+  const narrow = innerWidth < innerHeight;
+
+  if ((mode === "narrow") !== narrow) {
+    newGame();
+  } else {
+    updateScale();
+  }
+});
+
+updateLanguage();
+newGame();
+</script>
+</body>
+</html>
