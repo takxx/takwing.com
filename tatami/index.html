@@ -427,49 +427,53 @@ button:focus-visible, select:focus-visible {
 
   function randomTiling() {
     const regions = [];
-
+  
     function split(r1, c1, r2, c2) {
       const height = r2 - r1 + 1;
       const width = c2 - c1 + 1;
       const count = height * width;
       const isWholeBoard =
         r1 === 0 && c1 === 0 && r2 === N - 1 && c2 === N - 1;
-
-      if (count >= 2 && !isWholeBoard &&
-          count <= maxRectangleArea() &&
-          (count <= 5 || Math.random() < 0.45)) {
+  
+      if (
+        !isWholeBoard &&
+        count <= maxRectangleArea() &&
+        (count === 1 || count <= 5 || Math.random() < 0.45)
+      ) {
         regions.push({ r1, c1, r2, c2 });
         return;
       }
-
+  
       const cuts = [];
-
+  
       if (width > 1) {
-        for (let c = c1; c < c2; c++) {
+        for (let c = c1; c < c2; c += 1) {
           const leftArea = height * (c - c1 + 1);
           const rightArea = height * (c2 - c);
-          if (leftArea >= 2 && rightArea >= 2) {
+  
+          if (leftArea >= 1 && rightArea >= 1) {
             cuts.push({ direction: "v", at: c });
           }
         }
       }
-
+  
       if (height > 1) {
-        for (let r = r1; r < r2; r++) {
+        for (let r = r1; r < r2; r += 1) {
           const topArea = width * (r - r1 + 1);
           const bottomArea = width * (r2 - r);
-          if (topArea >= 2 && bottomArea >= 2) {
+  
+          if (topArea >= 1 && bottomArea >= 1) {
             cuts.push({ direction: "h", at: r });
           }
         }
       }
-
+  
       if (!cuts.length) {
-        throw new Error("Unable to split region without creating a 1×1 rectangle.");
+        throw new Error("Unable to split region.");
       }
-
+  
       const cut = cuts[Math.floor(Math.random() * cuts.length)];
-
+  
       if (cut.direction === "v") {
         split(r1, c1, r2, cut.at);
         split(r1, cut.at + 1, r2, c2);
@@ -478,9 +482,125 @@ button:focus-visible, select:focus-visible {
         split(cut.at + 1, c1, r2, c2);
       }
     }
-
+  
     split(0, 0, N - 1, N - 1);
     return regions;
+  }
+  
+  function rectangleError(rect) {
+    const width = rect.c2 - rect.c1 + 1;
+    const height = rect.r2 - rect.r1 + 1;
+    const rectArea = width * height;
+  
+    if (rectArea === N * N) {
+      return t("wholeBoard");
+    }
+  
+    const inside = clues.filter(clue => contains(rect, clue.r, clue.c));
+  
+    if (inside.length === 0) {
+      return t("noClue");
+    }
+  
+    if (inside.length > 1) {
+      return t("multipleClues");
+    }
+  
+    if (placed.some(other => overlaps(rect, other))) {
+      return t("overlap");
+    }
+  
+    const clue = inside[0];
+  
+    if (clue.symbol === "＋" && width !== height) {
+      return t("plusShape");
+    }
+  
+    if (clue.symbol === "—" && width <= height) {
+      return t("horizontalShape");
+    }
+  
+    if (clue.symbol === "|" && height <= width) {
+      return t("verticalShape");
+    }
+  
+    if (violatesFourCornerRule([...placed, rect])) {
+      return t("fourCorners");
+    }
+  
+    return null;
+  }
+  
+  function handleClick(r, c) {
+    const now = Date.now();
+    const doubleClick =
+      now - lastClick.time < 350 &&
+      lastClick.r === r &&
+      lastClick.c === c;
+  
+    lastClick = { time: now, r, c };
+  
+    if (doubleClick && removeRectangleAt(r, c)) {
+      return;
+    }
+  
+    if (!firstCorner) {
+      firstCorner = { r, c };
+      render();
+      setStatus(t("first"));
+      return;
+    }
+  
+    if (firstCorner.r === r && firstCorner.c === c) {
+      const clue = clues.find(item => item.r === r && item.c === c);
+      const isUndrawnPlus =
+        clue?.symbol === "＋" &&
+        !placed.some(rect => contains(rect, r, c));
+  
+      if (isUndrawnPlus) {
+        const rect = { r1: r, c1: c, r2: r, c2: c };
+        firstCorner = null;
+  
+        const error = rectangleError(rect);
+  
+        if (error) {
+          render();
+          setStatus(error, "var(--bad)");
+          return;
+        }
+  
+        history.push(placed.map(item => ({ ...item })));
+        placed.push({ ...rect, color: chooseColor(rect) });
+        render();
+        return;
+      }
+  
+      firstCorner = null;
+      render();
+      setStatus(t("sameCorner"));
+      return;
+    }
+  
+    const rect = {
+      r1: Math.min(firstCorner.r, r),
+      c1: Math.min(firstCorner.c, c),
+      r2: Math.max(firstCorner.r, r),
+      c2: Math.max(firstCorner.c, c)
+    };
+  
+    firstCorner = null;
+  
+    const error = rectangleError(rect);
+  
+    if (error) {
+      render();
+      setStatus(error, "var(--bad)");
+      return;
+    }
+  
+    history.push(placed.map(item => ({ ...item })));
+    placed.push({ ...rect, color: chooseColor(rect) });
+    render();
   }
 
   function hasFourWayCorner(rectangles) {
@@ -577,30 +697,6 @@ button:focus-visible, select:focus-visible {
     return hasFourWayCorner(rectangles);
   }
 
-  function rectangleError(rect) {
-    const width = rect.c2 - rect.c1 + 1;
-    const height = rect.r2 - rect.r1 + 1;
-    const rectArea = width * height;
-
-    if (rectArea === 1) return t("unitSquare");
-    if (rectArea === N * N) return t("wholeBoard");
-
-    const inside = clues.filter(clue => contains(rect, clue.r, clue.c));
-    if (inside.length === 0) return t("noClue");
-    if (inside.length > 1) return t("multipleClues");
-    if (placed.some(other => overlaps(rect, other))) return t("overlap");
-
-    const clue = inside[0];
-
-    if (clue.symbol === "＋" && width !== height) return t("plusShape");
-    if (clue.symbol === "—" && width <= height) return t("horizontalShape");
-    if (clue.symbol === "|" && height <= width) return t("verticalShape");
-
-    if (violatesFourCornerRule([...placed, rect])) return t("fourCorners");
-
-    return null;
-  }
-
   function edgeTouches(a, b) {
     const rowsOverlap = a.r1 <= b.r2 && b.r1 <= a.r2;
     const colsOverlap = a.c1 <= b.c2 && b.c1 <= a.c2;
@@ -673,50 +769,6 @@ button:focus-visible, select:focus-visible {
     }
 
     updateStatus();
-  }
-
-  function handleClick(r, c) {
-    const now = Date.now();
-    const doubleClick = now - lastClick.time < 350 &&
-      lastClick.r === r && lastClick.c === c;
-
-    lastClick = { time: now, r, c };
-
-    if (doubleClick && removeRectangleAt(r, c)) return;
-
-    if (!firstCorner) {
-      firstCorner = { r, c };
-      render();
-      setStatus(t("first"));
-      return;
-    }
-
-    if (firstCorner.r === r && firstCorner.c === c) {
-      firstCorner = null;
-      render();
-      setStatus(t("sameCorner"));
-      return;
-    }
-
-    const rect = {
-      r1: Math.min(firstCorner.r, r),
-      c1: Math.min(firstCorner.c, c),
-      r2: Math.max(firstCorner.r, r),
-      c2: Math.max(firstCorner.c, c)
-    };
-
-    firstCorner = null;
-
-    const error = rectangleError(rect);
-    if (error) {
-      render();
-      setStatus(error, "var(--bad)");
-      return;
-    }
-
-    history.push(placed.map(item => ({ ...item })));
-    placed.push({ ...rect, color: chooseColor(rect) });
-    render();
   }
 
   function removeRectangleAt(r, c) {
