@@ -14,7 +14,6 @@ const FILES_TO_CACHE = [
   "./settle.js",
   "./stat.js",
   "./summary.js",
-  "/mahjong/mahjong.svg",  
 ];
 
 self.addEventListener("install", (event) => {

@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
 <title>Mahjong Solitaire</title>
-<link rel="preload" href="mahjong.svg" as="image" type="image/svg+xml">
 <style>
 :root {
   --tile-width: 58px;
@@ -37,12 +36,12 @@ body {
   min-height: 100%;
 }
 
+html{ background: linear-gradient(180deg, #064 0%, #003 100%);}
+
 body {
   min-height: 100vh;
   overflow-x: hidden;
-
   color: white;
-
   font-family:
     "Iowan Old Style",
     "Palatino Linotype",
@@ -56,14 +55,7 @@ body {
     "Noto Serif CJK TC",
     "Noto Serif TC",
     serif;
-
-  background:
-    radial-gradient(
-      circle at center,
-      #278c53 0%,
-      #12683a 58%,
-      #083d23 100%
-    );
+  background: rgba(2, 48, 29, 0.88);
 }
 
 main {
@@ -75,9 +67,9 @@ main {
 
 h1 {
   margin: 0 0 14px;
-
   font-size: 2rem;
   text-shadow: 0 2px 3px rgba(0, 0, 0, 0.4);
+  color: #c6a14a;
 }
 
 .toolbar {

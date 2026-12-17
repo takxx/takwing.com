@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "games-";
-const CACHE_NAME = `${CACHE_PREFIX}261216`;
+const CACHE_NAME = `${CACHE_PREFIX}261217`;
 
 const FILES_TO_CACHE = [
   "/2048/index.html",
@@ -44,6 +44,7 @@ const FILES_TO_CACHE = [
   "/summer/index.html",
   "/tangram/index.html",
   "/tangram/tan.svg",  
+  "/tatami/index.html",
   "/untangle/index.html",
   "/vaca/index.html",
   "/vpoker/index.html",

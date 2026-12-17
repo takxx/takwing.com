@@ -1,0 +1,783 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tatamibari</title>
+
+<style>
+:root {
+  --bg: #0b0f14;
+  --panel: #121820;
+  --cell: #1b2330;
+  --grid: rgba(107, 114, 128, .55);
+  --major-grid: rgba(156, 163, 175, .38);
+  --text: #e5e7eb;
+  --muted: #9ca3af;
+  --select: #fbbf24;
+  --bad: #f87171;
+  --ok: #34d399;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px system-ui, -apple-system, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+#mosaic-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+main.layout {
+  width: min(96vw, 1200px);
+  min-height: 100svh;
+  margin: 0 auto;
+  padding: 20px 0;
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-areas:
+    "board header"
+    "board status"
+    "board instructions"
+    "board language";
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+  align-content: center;
+  align-items: start;
+  gap: 12px 28px;
+}
+
+.header { grid-area: header; }
+
+h1 {
+  margin: 0 0 12px;
+  font-size: 24px;
+  color: #DECCAF;
+}
+
+.bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+button, select {
+  border: 1px solid #374151;
+  border-radius: 6px;
+  padding: 7px 10px;
+  background: #1f2937;
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+}
+
+button:hover, select:hover { background: #374151; }
+
+button:focus-visible, select:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.board-area {
+  grid-area: board;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  align-self: center;
+}
+
+#board {
+  width: min(100%, calc(100svh - 40px));
+  max-height: calc(100svh - 40px);
+  aspect-ratio: 1 / 1;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--n), minmax(0, 1fr));
+  border: 2px solid rgba(156, 163, 175, .45);
+  background: var(--grid);
+}
+
+.cell {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--cell);
+  border: 1px solid var(--grid);
+  cursor: pointer;
+}
+
+.cell.major-column { border-right: 2px solid var(--major-grid); }
+.cell.major-row { border-bottom: 2px solid var(--major-grid); }
+
+.cell.selected {
+  outline: 4px solid var(--select);
+  outline-offset: -4px;
+  z-index: 5;
+}
+
+.cell.filled { background: var(--fill); }
+
+.cell.filled::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid rgba(255, 255, 255, .6);
+  pointer-events: none;
+}
+
+.clue {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 3;
+  pointer-events: none;
+  color: #fff;
+  font-size: clamp(11px, 1.8vw, 17px);
+  line-height: 1;
+  font-weight: 700;
+  text-shadow: 0 1px 2px #000;
+}
+
+#status {
+  grid-area: status;
+  width: 100%;
+  min-height: 18px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.instructions {
+  grid-area: instructions;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.instructions b { color: #d1d5db; }
+
+.instructions ul {
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+
+.instructions li { margin: 4px 0; }
+
+.language-control {
+  grid-area: language;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.language-control select { min-width: 145px; }
+
+@media (max-width: 700px) {
+  main.layout {
+    width: min(92vw, 560px);
+    min-height: 100svh;
+    padding: 16px 0 28px;
+    grid-template-areas:
+      "header"
+      "board"
+      "status"
+      "instructions"
+      "language";
+    grid-template-columns: 1fr;
+    align-content: start;
+    gap: 12px;
+  }
+
+  .board-area { align-self: auto; }
+  #board { width: 100%; max-height: none; }
+  .language-control { justify-content: center; }
+}
+</style>
+</head>
+
+<body>
+<canvas id="mosaic-bg" aria-hidden="true"></canvas>
+<main class="layout">
+  <section class="header">
+    <h1 id="title">Tatamibari</h1>
+    <div class="bar">
+      <label for="size" id="sizeLabel">Size</label>
+      <select id="size" aria-label="Size">
+        <option value="7" selected>7×7</option>
+        <option value="10">10×10</option>
+        <option value="14">14×14</option>
+        <option value="20">20×20</option>
+      </select>
+      <button id="new" type="button">New puzzle</button>
+      <button id="undo" type="button">Undo</button>
+    </div>
+  </section>
+
+  <div class="board-area">
+    <div id="board" aria-label="Tatamibari board"></div>
+  </div>
+
+  <div id="status" aria-live="polite"></div>
+
+  <section class="instructions">
+    <b id="howToPlay">How to play:</b>
+    <ul>
+      <li id="instructionOne">Click one corner, then the opposite corner to place a rectangle.</li>
+      <li id="instructionTwo">Double-click a filled cell to remove that rectangle.</li>
+      <li id="instructionThree">Divide the board into rectangles that cover every cell without overlap.</li>
+      <li id="instructionFour">Each rectangle must contain exactly one clue: ＋ requires a square,
+        — requires a horizontal rectangle, and | requires a vertical rectangle.</li>
+      <li id="instructionFive">No four rectangles may meet at one grid corner.</li>
+    </ul>
+  </section>
+
+  <div class="language-control">
+    <label for="language" id="languageLabel">Language</label>
+    <select id="language" aria-label="Language">
+      <option value="en">English</option>
+      <option value="es">Español</option>
+      <option value="zh">中文</option>
+    </select>
+  </div>
+</main>
+
+<script>
+"use strict";
+
+(() => {
+  const $ = id => document.getElementById(id);
+  const palette = [
+    "#9A8B45", "#B27645", "#C95F4A", "#D6A83F",
+    "#A45D83", "#DECCAF", "#E58A62", "#908572",
+    "#8C9072", "#907672", "#62644F", "#D9DEAF"
+  ];
+
+  const translations = {
+    en: {
+      title: "Tatamibari",
+      size: "Size",
+      newPuzzle: "New puzzle",
+      undo: "Undo",
+      language: "Language",
+      how: "How to play:",
+      one: "Click one corner, then the opposite corner to place a rectangle.",
+      two: "Double-click a filled cell to remove that rectangle.",
+      three: "Divide the board into rectangles that cover every cell without overlapping.",
+      four: "Each rectangle must contain exactly one clue: ＋ requires a square, — a horizontal rectangle, and | a vertical rectangle.",
+      five: "No four rectangles may meet at the same grid corner.",
+      ready: "Place rectangles to cover the board.",
+      first: "First corner selected. Click the opposite corner.",
+      sameCorner: "Choose a different cell for the opposite corner.",
+      noClue: "The rectangle must contain a clue.",
+      multipleClues: "The rectangle contains more than one clue.",
+      overlap: "The rectangle overlaps one already placed.",
+      plusShape: "The ＋ clue requires a square.",
+      horizontalShape: "The — clue requires a rectangle wider than it is tall.",
+      verticalShape: "The | clue requires a rectangle taller than it is wide.",
+      fourCorners: "This placement makes four rectangles meet at one grid corner.",
+      unitSquare: "1×1 rectangles are not allowed.",
+      wholeBoard: "A single rectangle cannot cover the whole board.",
+      placed: n => `${n} rectangle${n === 1 ? "" : "s"} placed.`,
+      solved: "Solved!",
+      removed: "Rectangle removed.",
+      nothing: "Nothing to undo.",
+      undone: "Last rectangle undone.",
+      fresh: "New puzzle."
+    },
+  
+    es: {
+      title: "Tatamibari",
+      size: "Tamaño",
+      newPuzzle: "Nuevo tablero",
+      undo: "Deshacer",
+      language: "Idioma",
+      how: "Cómo jugar:",
+      one: "Haz clic en una esquina y después en la opuesta para colocar un rectángulo.",
+      two: "Haz doble clic en una casilla rellenada para quitar ese rectángulo.",
+      three: "Divide el tablero en rectángulos que cubran todas las casillas sin solaparse.",
+      four: "Cada rectángulo debe contener exactamente una pista: ＋ exige un cuadrado, — un rectángulo horizontal y | uno vertical.",
+      five: "No puede haber cuatro rectángulos que coincidan en una misma esquina de la cuadrícula.",
+      ready: "Coloca rectángulos para cubrir el tablero.",
+      first: "Primera esquina seleccionada. Haz clic en la esquina opuesta.",
+      sameCorner: "Elige otra casilla para la esquina opuesta.",
+      noClue: "El rectángulo debe contener una pista.",
+      multipleClues: "El rectángulo contiene más de una pista.",
+      overlap: "El rectángulo se solapa con uno ya colocado.",
+      plusShape: "La pista ＋ requiere un cuadrado.",
+      horizontalShape: "La pista — requiere un rectángulo más ancho que alto.",
+      verticalShape: "La pista | requiere un rectángulo más alto que ancho.",
+      fourCorners: "Esta colocación hace que cuatro rectángulos coincidan en una esquina.",
+      unitSquare: "No se permiten rectángulos de 1×1.",
+      wholeBoard: "Un solo rectángulo no puede cubrir todo el tablero.",
+      placed: n => `${n} rectángulo${n === 1 ? "" : "s"} colocado${n === 1 ? "" : "s"}.`,
+      solved: "¡Completado!",
+      removed: "Rectángulo eliminado.",
+      nothing: "No hay nada que deshacer.",
+      undone: "Se ha deshecho el último rectángulo.",
+      fresh: "Nuevo tablero."
+    },
+  
+    zh: {
+      title: "畳張",
+      size: "尺寸",
+      newPuzzle: "新謎題",
+      undo: "復原",
+      language: "語言",
+      how: "玩法：",
+      one: "點擊一個角，再點擊對角來放置長方形。",
+      two: "雙擊已填滿的格子以移除該長方形。",
+      three: "將棋盤分割成多個長方形，填滿所有格子且互不重疊。",
+      four: "每個長方形必須且只能包含一個線索：＋ 必須是正方形，— 必須是橫向長方形，| 必須是直向長方形。",
+      five: "不能有四個長方形在同一個格子角相交。",
+      ready: "放置長方形以填滿棋盤。",
+      first: "已選取第一個角，請點擊對角。",
+      sameCorner: "請選擇另一格作為對角。",
+      noClue: "長方形必須包含一個線索。",
+      multipleClues: "長方形包含多於一個線索。",
+      overlap: "長方形與已放置的長方形重疊。",
+      plusShape: "＋線索必須位於正方形內。",
+      horizontalShape: "—線索必須位於橫向長方形內。",
+      verticalShape: "|線索必須位於直向長方形內。",
+      fourCorners: "此放置方式會導致四個長方形在同一個格子角相交。",
+      unitSquare: "不允許 1×1 的長方形。",
+      wholeBoard: "不能用單一長方形覆蓋整個棋盤。",
+      placed: n => `已放置 ${n} 個長方形。`,
+      solved: "完成！",
+      removed: "已移除長方形。",
+      nothing: "沒有可復原的操作。",
+      undone: "已復原上一個長方形。",
+      fresh: "新謎題。"
+    }
+  };
+
+  let language = ["en", "es", "zh"].includes($("language").value)
+    ? $("language").value
+    : "en";
+
+  let N = Number($("size").value) || 7;
+  let clues = [];
+  let placed = [];
+  let history = [];
+  let firstCorner = null;
+  let lastClick = { time: 0, r: -1, c: -1 };
+
+  const t = key => translations[language][key];
+  const area = rect => (rect.r2 - rect.r1 + 1) * (rect.c2 - rect.c1 + 1);
+  const maxRectangleArea = () => Math.floor(N * N * 0.30);
+
+  function contains(rect, r, c) {
+    return r >= rect.r1 && r <= rect.r2 &&
+           c >= rect.c1 && c <= rect.c2;
+  }
+
+  function overlaps(a, b) {
+    return !(a.r2 < b.r1 || b.r2 < a.r1 ||
+             a.c2 < b.c1 || b.c2 < a.c1);
+  }
+
+  function setStatus(message, color = "") {
+    $("status").textContent = message;
+    $("status").style.color = color || "var(--muted)";
+  }
+
+  function applyLanguage() {
+    document.documentElement.lang = language;
+    document.title = t("title");
+    $("title").textContent = t("title");
+    $("sizeLabel").textContent = t("size");
+    $("size").setAttribute("aria-label", t("size"));
+    $("new").textContent = t("newPuzzle");
+    $("undo").textContent = t("undo");
+    $("languageLabel").textContent = t("language");
+    $("language").setAttribute("aria-label", t("language"));
+    $("howToPlay").textContent = t("how");
+    $("instructionOne").textContent = t("one");
+    $("instructionTwo").textContent = t("two");
+    $("instructionThree").textContent = t("three");
+    $("instructionFour").textContent = t("four");
+    $("instructionFive").textContent = t("five");
+    $("board").setAttribute("aria-label", t("title") + " board");
+
+    render();
+  }
+
+  function randomTiling() {
+    const regions = [];
+
+    function split(r1, c1, r2, c2) {
+      const height = r2 - r1 + 1;
+      const width = c2 - c1 + 1;
+      const count = height * width;
+      const isWholeBoard =
+        r1 === 0 && c1 === 0 && r2 === N - 1 && c2 === N - 1;
+
+      if (count >= 2 && !isWholeBoard &&
+          count <= maxRectangleArea() &&
+          (count <= 5 || Math.random() < 0.45)) {
+        regions.push({ r1, c1, r2, c2 });
+        return;
+      }
+
+      const cuts = [];
+
+      if (width > 1) {
+        for (let c = c1; c < c2; c++) {
+          const leftArea = height * (c - c1 + 1);
+          const rightArea = height * (c2 - c);
+          if (leftArea >= 2 && rightArea >= 2) {
+            cuts.push({ direction: "v", at: c });
+          }
+        }
+      }
+
+      if (height > 1) {
+        for (let r = r1; r < r2; r++) {
+          const topArea = width * (r - r1 + 1);
+          const bottomArea = width * (r2 - r);
+          if (topArea >= 2 && bottomArea >= 2) {
+            cuts.push({ direction: "h", at: r });
+          }
+        }
+      }
+
+      if (!cuts.length) {
+        throw new Error("Unable to split region without creating a 1×1 rectangle.");
+      }
+
+      const cut = cuts[Math.floor(Math.random() * cuts.length)];
+
+      if (cut.direction === "v") {
+        split(r1, c1, r2, cut.at);
+        split(r1, cut.at + 1, r2, c2);
+      } else {
+        split(r1, c1, cut.at, c2);
+        split(cut.at + 1, c1, r2, c2);
+      }
+    }
+
+    split(0, 0, N - 1, N - 1);
+    return regions;
+  }
+
+  function hasFourWayCorner(rectangles) {
+    const owner = Array.from({ length: N }, () => Array(N).fill(-1));
+
+    rectangles.forEach((rect, id) => {
+      for (let r = rect.r1; r <= rect.r2; r++) {
+        for (let c = rect.c1; c <= rect.c2; c++) {
+          owner[r][c] = id;
+        }
+      }
+    });
+
+    for (let r = 1; r < N; r++) {
+      for (let c = 1; c < N; c++) {
+        const around = [
+          owner[r - 1][c - 1], owner[r - 1][c],
+          owner[r][c - 1], owner[r][c]
+        ];
+
+        if (around.every(id => id >= 0) && new Set(around).size === 4) {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  }
+
+  function buildPuzzle() {
+    N = Number($("size").value) || 7;
+
+    let regions = null;
+    for (let attempt = 0; attempt < 300; attempt++) {
+      const candidate = randomTiling();
+      const hasSquare = candidate.some(rect =>
+        rect.r2 - rect.r1 + 1 === rect.c2 - rect.c1 + 1 &&
+        rect.r2 - rect.r1 + 1 >= 2
+      );
+      
+      if (hasSquare && !hasFourWayCorner(candidate)) {
+        regions = candidate;
+        break;
+      }
+    }
+
+    if (!regions) {
+      regions = [
+        { r1: 0, c1: 0, r2: 1, c2: 1 },       // 2×2 square
+        { r1: 0, c1: 2, r2: 1, c2: N - 1 }    // horizontal rectangle
+      ];
+    
+      for (let r = 2; r < N; r++) {
+        regions.push({ r1: r, c1: 0, r2: r, c2: N - 1 });
+      }
+    }
+
+    clues = regions.map(rect => {
+      const height = rect.r2 - rect.r1 + 1;
+      const width = rect.c2 - rect.c1 + 1;
+
+      const symbol = width === height ? "＋" : width > height ? "—" : "|";
+
+      return {
+        r: rect.r1 + Math.floor(Math.random() * height),
+        c: rect.c1 + Math.floor(Math.random() * width),
+        symbol
+      };
+    });
+
+    placed = [];
+    history = [];
+    firstCorner = null;
+    lastClick = { time: 0, r: -1, c: -1 };
+    render();
+    setStatus(t("fresh"));
+  }
+
+  function getOwnerGrid(rectangles = placed) {
+    const owner = Array.from({ length: N }, () => Array(N).fill(-1));
+
+    rectangles.forEach((rect, id) => {
+      for (let r = rect.r1; r <= rect.r2; r++) {
+        for (let c = rect.c1; c <= rect.c2; c++) {
+          owner[r][c] = id;
+        }
+      }
+    });
+
+    return owner;
+  }
+
+  function violatesFourCornerRule(rectangles = placed) {
+    return hasFourWayCorner(rectangles);
+  }
+
+  function rectangleError(rect) {
+    const width = rect.c2 - rect.c1 + 1;
+    const height = rect.r2 - rect.r1 + 1;
+    const rectArea = width * height;
+
+    if (rectArea === 1) return t("unitSquare");
+    if (rectArea === N * N) return t("wholeBoard");
+
+    const inside = clues.filter(clue => contains(rect, clue.r, clue.c));
+    if (inside.length === 0) return t("noClue");
+    if (inside.length > 1) return t("multipleClues");
+    if (placed.some(other => overlaps(rect, other))) return t("overlap");
+
+    const clue = inside[0];
+
+    if (clue.symbol === "＋" && width !== height) return t("plusShape");
+    if (clue.symbol === "—" && width <= height) return t("horizontalShape");
+    if (clue.symbol === "|" && height <= width) return t("verticalShape");
+
+    if (violatesFourCornerRule([...placed, rect])) return t("fourCorners");
+
+    return null;
+  }
+
+  function edgeTouches(a, b) {
+    const rowsOverlap = a.r1 <= b.r2 && b.r1 <= a.r2;
+    const colsOverlap = a.c1 <= b.c2 && b.c1 <= a.c2;
+
+    const verticalEdge =
+      (a.c2 + 1 === b.c1 || b.c2 + 1 === a.c1) && rowsOverlap;
+    const horizontalEdge =
+      (a.r2 + 1 === b.r1 || b.r2 + 1 === a.r1) && colsOverlap;
+
+    return verticalEdge || horizontalEdge;
+  }
+
+  function chooseColor(rect) {
+    const touchingColors = new Set(
+      placed
+        .filter(other => edgeTouches(rect, other))
+        .map(other => other.color)
+    );
+
+    return palette.find(color => !touchingColors.has(color)) || palette[0];
+  }
+
+  function render() {
+    const board = $("board");
+    board.style.setProperty("--n", N);
+    board.innerHTML = "";
+
+    const owner = getOwnerGrid();
+
+    for (let r = 0; r < N; r++) {
+      for (let c = 0; c < N; c++) {
+        const cell = document.createElement("div");
+        cell.className = "cell";
+        cell.dataset.r = r;
+        cell.dataset.c = c;
+
+        if ((c + 1) % 5 === 0 && c < N - 1) {
+          cell.classList.add("major-column");
+        }
+        if ((r + 1) % 5 === 0 && r < N - 1) {
+          cell.classList.add("major-row");
+        }
+
+        const rectangleId = owner[r][c];
+        if (rectangleId >= 0) {
+          cell.classList.add("filled");
+          cell.style.setProperty("--fill", placed[rectangleId].color);
+        }
+
+        const clue = clues.find(item => item.r === r && item.c === c);
+        if (clue) {
+          const mark = document.createElement("span");
+          mark.className = "clue";
+          mark.textContent = clue.symbol;
+          cell.appendChild(mark);
+        }
+
+        if (firstCorner && firstCorner.r === r && firstCorner.c === c) {
+          cell.classList.add("selected");
+        }
+
+        cell.addEventListener("click", () => handleClick(r, c));
+        cell.addEventListener("dblclick", event => {
+          event.preventDefault();
+          removeRectangleAt(r, c);
+        });
+
+        board.appendChild(cell);
+      }
+    }
+
+    updateStatus();
+  }
+
+  function handleClick(r, c) {
+    const now = Date.now();
+    const doubleClick = now - lastClick.time < 350 &&
+      lastClick.r === r && lastClick.c === c;
+
+    lastClick = { time: now, r, c };
+
+    if (doubleClick && removeRectangleAt(r, c)) return;
+
+    if (!firstCorner) {
+      firstCorner = { r, c };
+      render();
+      setStatus(t("first"));
+      return;
+    }
+
+    if (firstCorner.r === r && firstCorner.c === c) {
+      firstCorner = null;
+      render();
+      setStatus(t("sameCorner"));
+      return;
+    }
+
+    const rect = {
+      r1: Math.min(firstCorner.r, r),
+      c1: Math.min(firstCorner.c, c),
+      r2: Math.max(firstCorner.r, r),
+      c2: Math.max(firstCorner.c, c)
+    };
+
+    firstCorner = null;
+
+    const error = rectangleError(rect);
+    if (error) {
+      render();
+      setStatus(error, "var(--bad)");
+      return;
+    }
+
+    history.push(placed.map(item => ({ ...item })));
+    placed.push({ ...rect, color: chooseColor(rect) });
+    render();
+  }
+
+  function removeRectangleAt(r, c) {
+    const index = placed.findIndex(rect => contains(rect, r, c));
+    if (index < 0) return false;
+
+    history.push(placed.map(item => ({ ...item })));
+    placed.splice(index, 1);
+    firstCorner = null;
+    render();
+    setStatus(t("removed"));
+    return true;
+  }
+
+  function updateStatus() {
+    const owner = getOwnerGrid();
+    const complete = owner.every(row => row.every(id => id >= 0));
+
+    if (complete && placed.length === clues.length &&
+        !violatesFourCornerRule()) {
+      setStatus(t("solved"), "var(--ok)");
+    } else if (placed.length) {
+      setStatus(t("placed")(placed.length));
+    } else {
+      setStatus(t("ready"));
+    }
+  }
+
+  $("new").addEventListener("click", buildPuzzle);
+
+  $("size").addEventListener("change", buildPuzzle);
+
+  $("undo").addEventListener("click", () => {
+    if (!history.length) {
+      setStatus(t("nothing"));
+      return;
+    }
+
+    placed = history.pop();
+    firstCorner = null;
+    render();
+    setStatus(t("undone"));
+  });
+
+  $("language").addEventListener("change", () => {
+    language = ["en", "es", "zh"].includes($("language").value)
+      ? $("language").value
+      : "en";
+    applyLanguage();
+  });
+
+  // Ensure the initial board uses the currently selected size.
+  if (![7, 10, 14, 20].includes(Number($("size").value))) {
+    $("size").value = "7";
+  }
+  N = Number($("size").value);
+  applyLanguage();
+  buildPuzzle();
+})();
+const mosaicColors = ["#1d1719","#211a1c","#241d1f","#282123","#2b2426",];
+</script>
+<script src="../util/mosaic.js"></script>
+</body>
+</html>
