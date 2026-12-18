@@ -228,9 +228,9 @@ button:focus-visible, select:focus-visible {
       <label for="size" id="sizeLabel">Size</label>
       <select id="size" aria-label="Size">
         <option value="7" selected>7×7</option>
+        <option value="8">8×8</option>
+        <option value="9">9×9</option>
         <option value="10">10×10</option>
-        <option value="14">14×14</option>
-        <option value="20">20×20</option>
       </select>
       <button id="new" type="button">New puzzle</button>
       <button id="undo" type="button">Undo</button>
@@ -306,6 +306,7 @@ button:focus-visible, select:focus-visible {
       removed: "Rectangle removed.",
       nothing: "Nothing to undo.",
       undone: "Last rectangle undone.",
+      generating: "Generating puzzle…",
       fresh: "New puzzle."
     },
   
@@ -338,12 +339,13 @@ button:focus-visible, select:focus-visible {
       removed: "Rectángulo eliminado.",
       nothing: "No hay nada que deshacer.",
       undone: "Se ha deshecho el último rectángulo.",
+      generating: "Generando el tablero…",
       fresh: "Nuevo tablero."
     },
   
     zh: {
       title: "畳張",
-      size: "尺寸",
+      size: "大小",
       newPuzzle: "新謎題",
       undo: "復原",
       language: "語言",
@@ -370,6 +372,7 @@ button:focus-visible, select:focus-visible {
       removed: "已移除長方形。",
       nothing: "沒有可復原的操作。",
       undone: "已復原上一個長方形。",
+      generating: "正在產生謎題…",
       fresh: "新謎題。"
     }
   };
@@ -425,68 +428,6 @@ button:focus-visible, select:focus-visible {
     render();
   }
 
-  function randomTiling() {
-    const regions = [];
-  
-    function split(r1, c1, r2, c2) {
-      const height = r2 - r1 + 1;
-      const width = c2 - c1 + 1;
-      const count = height * width;
-      const isWholeBoard =
-        r1 === 0 && c1 === 0 && r2 === N - 1 && c2 === N - 1;
-  
-      if (
-        !isWholeBoard &&
-        count <= maxRectangleArea() &&
-        (count === 1 || count <= 5 || Math.random() < 0.45)
-      ) {
-        regions.push({ r1, c1, r2, c2 });
-        return;
-      }
-  
-      const cuts = [];
-  
-      if (width > 1) {
-        for (let c = c1; c < c2; c += 1) {
-          const leftArea = height * (c - c1 + 1);
-          const rightArea = height * (c2 - c);
-  
-          if (leftArea >= 1 && rightArea >= 1) {
-            cuts.push({ direction: "v", at: c });
-          }
-        }
-      }
-  
-      if (height > 1) {
-        for (let r = r1; r < r2; r += 1) {
-          const topArea = width * (r - r1 + 1);
-          const bottomArea = width * (r2 - r);
-  
-          if (topArea >= 1 && bottomArea >= 1) {
-            cuts.push({ direction: "h", at: r });
-          }
-        }
-      }
-  
-      if (!cuts.length) {
-        throw new Error("Unable to split region.");
-      }
-  
-      const cut = cuts[Math.floor(Math.random() * cuts.length)];
-  
-      if (cut.direction === "v") {
-        split(r1, c1, r2, cut.at);
-        split(r1, cut.at + 1, r2, c2);
-      } else {
-        split(r1, c1, cut.at, c2);
-        split(cut.at + 1, c1, r2, c2);
-      }
-    }
-  
-    split(0, 0, N - 1, N - 1);
-    return regions;
-  }
-  
   function rectangleError(rect) {
     const width = rect.c2 - rect.c1 + 1;
     const height = rect.r2 - rect.r1 + 1;
@@ -629,55 +570,19 @@ button:focus-visible, select:focus-visible {
 
     return false;
   }
-
-  function buildPuzzle() {
-    N = Number($("size").value) || 7;
-
-    let regions = null;
-    for (let attempt = 0; attempt < 300; attempt++) {
-      const candidate = randomTiling();
-      const hasSquare = candidate.some(rect =>
-        rect.r2 - rect.r1 + 1 === rect.c2 - rect.c1 + 1 &&
-        rect.r2 - rect.r1 + 1 >= 2
-      );
-      
-      if (hasSquare && !hasFourWayCorner(candidate)) {
-        regions = candidate;
-        break;
-      }
-    }
-
-    if (!regions) {
-      regions = [
-        { r1: 0, c1: 0, r2: 1, c2: 1 },       // 2×2 square
-        { r1: 0, c1: 2, r2: 1, c2: N - 1 }    // horizontal rectangle
-      ];
-    
-      for (let r = 2; r < N; r++) {
-        regions.push({ r1: r, c1: 0, r2: r, c2: N - 1 });
-      }
-    }
-
-    clues = regions.map(rect => {
-      const height = rect.r2 - rect.r1 + 1;
-      const width = rect.c2 - rect.c1 + 1;
-
-      const symbol = width === height ? "＋" : width > height ? "—" : "|";
-
-      return {
-        r: rect.r1 + Math.floor(Math.random() * height),
-        c: rect.c1 + Math.floor(Math.random() * width),
-        symbol
-      };
-    });
-
-    placed = [];
-    history = [];
-    firstCorner = null;
-    lastClick = { time: 0, r: -1, c: -1 };
-    render();
-    setStatus(t("fresh"));
+  
+  function hasAllThreeSymbols(regions) {
+    const symbols = new Set(
+      regions.map(rect => {
+        const width = rect.c2 - rect.c1 + 1;
+        const height = rect.r2 - rect.r1 + 1;
+        return width === height ? "＋" : width > height ? "—" : "|";
+      })
+    );
+  
+    return symbols.has("＋") && symbols.has("—") && symbols.has("|");
   }
+
 
   function getOwnerGrid(rectangles = placed) {
     const owner = Array.from({ length: N }, () => Array(N).fill(-1));
@@ -717,6 +622,639 @@ button:focus-visible, select:focus-visible {
     );
 
     return palette.find(color => !touchingColors.has(color)) || palette[0];
+  }
+
+  function randomTiling() {
+    const regions = [];
+  
+    function split(r1, c1, r2, c2) {
+      const height = r2 - r1 + 1;
+      const width = c2 - c1 + 1;
+      const count = height * width;
+      const wholeBoard =
+        r1 === 0 && c1 === 0 && r2 === N - 1 && c2 === N - 1;
+  
+      // 1×1 regions are allowed. Don't use the entire board as one region.
+      if (
+        !wholeBoard &&
+        count <= maxRectangleArea() &&
+        (count <= 5 || Math.random() < 0.45)
+      ) {
+        regions.push({ r1, c1, r2, c2 });
+        return;
+      }
+  
+      const cuts = [];
+      for (let c = c1; c < c2; c += 1) {
+        cuts.push({ direction: "v", at: c });
+      }
+      for (let r = r1; r < r2; r += 1) {
+        cuts.push({ direction: "h", at: r });
+      }
+  
+      if (!cuts.length) {
+        regions.push({ r1, c1, r2, c2 });
+        return;
+      }
+  
+      const cut = cuts[Math.floor(Math.random() * cuts.length)];
+      if (cut.direction === "v") {
+        split(r1, c1, r2, cut.at);
+        split(r1, cut.at + 1, r2, c2);
+      } else {
+        split(r1, c1, cut.at, c2);
+        split(cut.at + 1, c1, r2, c2);
+      }
+    }
+  
+    split(0, 0, N - 1, N - 1);
+    return regions;
+  }
+  
+  
+  function createsFourWayCorner(rect, id, owner) {
+    // The caller has already checked that rect doesn't overlap.
+    for (let r = rect.r1; r <= rect.r2; r += 1) {
+      for (let c = rect.c1; c <= rect.c2; c += 1) {
+        owner[r][c] = id;
+      }
+    }
+  
+    let violation = false;
+    const rStart = Math.max(1, rect.r1);
+    const rEnd = Math.min(N - 1, rect.r2 + 1);
+    const cStart = Math.max(1, rect.c1);
+    const cEnd = Math.min(N - 1, rect.c2 + 1);
+  
+    for (let r = rStart; r <= rEnd && !violation; r += 1) {
+      for (let c = cStart; c <= cEnd; c += 1) {
+        const around = [
+          owner[r - 1][c - 1],
+          owner[r - 1][c],
+          owner[r][c - 1],
+          owner[r][c]
+        ];
+  
+        if (around.every(value => value >= 0) &&
+            new Set(around).size === 4) {
+          violation = true;
+          break;
+        }
+      }
+    }
+  
+    for (let r = rect.r1; r <= rect.r2; r += 1) {
+      for (let c = rect.c1; c <= rect.c2; c += 1) {
+        owner[r][c] = -1;
+      }
+    }
+  
+    return violation;
+  }
+
+  function cluesForTiling(regions, positions) {
+    return regions.map((rect, index) => {
+      const height = rect.r2 - rect.r1 + 1;
+      const width = rect.c2 - rect.c1 + 1;
+      const position = positions[index];
+  
+      return {
+        r: position.r,
+        c: position.c,
+        symbol: width === height ? "＋" : width > height ? "—" : "|"
+      };
+    });
+  }
+  
+  function sameTiling(a, b) {
+    if (a.length !== b.length) return false;
+  
+    const key = rect =>
+      `${rect.r1},${rect.c1},${rect.r2},${rect.c2}`;
+  
+    const keys = new Set(a.map(key));
+    return b.every(rect => keys.has(key(rect)));
+  }
+  
+  function alternativeIsRuledOut(alternative, clues) {
+    const clueCounts = Array(alternative.length).fill(0);
+  
+    for (const clue of clues) {
+      const index = alternative.findIndex(rect =>
+        clue.r >= rect.r1 && clue.r <= rect.r2 &&
+        clue.c >= rect.c1 && clue.c <= rect.c2
+      );
+  
+      if (index < 0) return true;
+  
+      clueCounts[index] += 1;
+  
+      const rect = alternative[index];
+      const width = rect.c2 - rect.c1 + 1;
+      const height = rect.r2 - rect.r1 + 1;
+  
+      if (
+        (clue.symbol === "＋" && width !== height) ||
+        (clue.symbol === "—" && width <= height) ||
+        (clue.symbol === "|" && height <= width)
+      ) {
+        return true;
+      }
+    }
+  
+    return clueCounts.some(count => count !== 1);
+  }
+  
+  function chooseCluePositions(regions, counterexamples, previousPositions = null) {
+    const symbols = regions.map(rect => {
+      const width = rect.c2 - rect.c1 + 1;
+      const height = rect.r2 - rect.r1 + 1;
+      return width === height ? "＋" : width > height ? "—" : "|";
+    });
+  
+    function randomPositions() {
+      return regions.map(rect => ({
+        r: rect.r1 + Math.floor(Math.random() * (rect.r2 - rect.r1 + 1)),
+        c: rect.c1 + Math.floor(Math.random() * (rect.c2 - rect.c1 + 1))
+      }));
+    }
+  
+    function makeClues(positions) {
+      return positions.map((p, i) => ({
+        r: p.r,
+        c: p.c,
+        symbol: symbols[i]
+      }));
+    }
+  
+    function score(positions) {
+      const clues = makeClues(positions);
+      let blocked = 0;
+  
+      for (const alternative of counterexamples) {
+        if (alternativeIsRuledOut(alternative, clues)) {
+          blocked += 1;
+        }
+      }
+  
+      return blocked;
+    }
+  
+    // With no counterexamples yet, use the supplied layout or start randomly.
+    if (!counterexamples.length) {
+      return previousPositions
+        ? previousPositions.map(p => ({ ...p }))
+        : randomPositions();
+    }
+  
+    // Try several starts to reduce the chance that coordinate search gets
+    // stuck in an unhelpful local optimum.
+    const starts = [
+      previousPositions
+        ? previousPositions.map(p => ({ ...p }))
+        : randomPositions(),
+      randomPositions(),
+      randomPositions()
+    ];
+  
+    let overallBest = starts[0];
+    let overallBestScore = score(overallBest);
+  
+    for (const start of starts) {
+      const positions = start.map(p => ({ ...p }));
+  
+      for (let pass = 0; pass < 7; pass += 1) {
+        let changed = false;
+        const order = regions.map((_, i) => i);
+  
+        // Shuffle the update order to explore different coordinate paths.
+        for (let i = order.length - 1; i > 0; i -= 1) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [order[i], order[j]] = [order[j], order[i]];
+        }
+  
+        for (const index of order) {
+          const rect = regions[index];
+          let bestPosition = positions[index];
+          let bestScore = score(positions);
+  
+          const cells = [];
+          for (let r = rect.r1; r <= rect.r2; r += 1) {
+            for (let c = rect.c1; c <= rect.c2; c += 1) {
+              cells.push({ r, c });
+            }
+          }
+  
+          // Shuffle positions so ties don't always favor the top-left cell.
+          for (let i = cells.length - 1; i > 0; i -= 1) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [cells[i], cells[j]] = [cells[j], cells[i]];
+          }
+  
+          for (const cell of cells) {
+            positions[index] = cell;
+            const candidateScore = score(positions);
+  
+            if (
+              candidateScore > bestScore ||
+              (candidateScore === bestScore && Math.random() < 0.03)
+            ) {
+              bestPosition = cell;
+              bestScore = candidateScore;
+            }
+          }
+  
+          positions[index] = bestPosition;
+          if (
+            bestPosition.r !== start[index].r ||
+            bestPosition.c !== start[index].c
+          ) {
+            changed = true;
+          }
+        }
+  
+        if (!changed) break;
+      }
+  
+      const finalScore = score(positions);
+      if (finalScore > overallBestScore) {
+        overallBest = positions.map(p => ({ ...p }));
+        overallBestScore = finalScore;
+      }
+  
+      if (overallBestScore === counterexamples.length) break;
+    }
+  
+    return overallBest;
+  }
+  
+  function candidateCreatesFourWayCorner(rect, id, owner) {
+    // Caller already confirmed that the cells in rect are uncovered.
+    for (let r = rect.r1; r <= rect.r2; r += 1) {
+      for (let c = rect.c1; c <= rect.c2; c += 1) {
+        owner[r][c] = id;
+      }
+    }
+  
+    let invalid = false;
+  
+    // Only corners bordering this rectangle can become newly invalid.
+    const r1 = Math.max(1, rect.r1);
+    const r2 = Math.min(N - 1, rect.r2 + 1);
+    const c1 = Math.max(1, rect.c1);
+    const c2 = Math.min(N - 1, rect.c2 + 1);
+  
+    for (let r = r1; r <= r2 && !invalid; r += 1) {
+      for (let c = c1; c <= c2; c += 1) {
+        const a = owner[r - 1][c - 1];
+        const b = owner[r - 1][c];
+        const d = owner[r][c - 1];
+        const e = owner[r][c];
+  
+        if (
+          a >= 0 && b >= 0 && d >= 0 && e >= 0 &&
+          a !== b && a !== d && a !== e &&
+          b !== d && b !== e &&
+          d !== e
+        ) {
+          invalid = true;
+          break;
+        }
+      }
+    }
+  
+    for (let r = rect.r1; r <= rect.r2; r += 1) {
+      for (let c = rect.c1; c <= rect.c2; c += 1) {
+        owner[r][c] = -1;
+      }
+    }
+  
+    return invalid;
+  }
+  
+  const rectangleGeometryCache = new Map();
+  const recentPuzzleKeys = new Set();
+  const MAX_RECENT_PUZZLES = 500;
+  
+  function getRectangleGeometry() {
+    if (rectangleGeometryCache.has(N)) {
+      return rectangleGeometryCache.get(N);
+    }
+  
+    const rectangles = [];
+    const cellsByRectangle = [];
+    const rectanglesByCell = Array.from({ length: N }, () =>
+      Array.from({ length: N }, () => [])
+    );
+  
+    for (let r1 = 0; r1 < N; r1 += 1) {
+      for (let c1 = 0; c1 < N; c1 += 1) {
+        for (let r2 = r1; r2 < N; r2 += 1) {
+          for (let c2 = c1; c2 < N; c2 += 1) {
+            const id = rectangles.length;
+            const rect = { r1, c1, r2, c2 };
+            const cells = [];
+  
+            rectangles.push(rect);
+  
+            for (let r = r1; r <= r2; r += 1) {
+              for (let c = c1; c <= c2; c += 1) {
+                cells.push([r, c]);
+                rectanglesByCell[r][c].push(id);
+              }
+            }
+  
+            cellsByRectangle.push(cells);
+          }
+        }
+      }
+    }
+  
+    const geometry = { rectangles, cellsByRectangle, rectanglesByCell };
+    rectangleGeometryCache.set(N, geometry);
+    return geometry;
+  }
+  
+  function getPuzzleKey(puzzleClues) {
+    return puzzleClues
+      .map(clue => `${clue.r},${clue.c},${clue.symbol}`)
+      .sort()
+      .join("|");
+  }
+  
+  function rememberPuzzle(puzzleClues) {
+    const key = getPuzzleKey(puzzleClues);
+  
+    if (recentPuzzleKeys.has(key)) {
+      return false;
+    }
+  
+    recentPuzzleKeys.add(key);
+  
+    if (recentPuzzleKeys.size > MAX_RECENT_PUZZLES) {
+      const oldestKey = recentPuzzleKeys.values().next().value;
+      recentPuzzleKeys.delete(oldestKey);
+    }
+  
+    return true;
+  }
+  
+  function findPuzzleSolutions(
+    puzzleClues,
+    { nodeLimit = 30000, deadline = Infinity } = {}
+  ) {
+    const geometry = getRectangleGeometry();
+    const owner = Array.from({ length: N }, () => Array(N).fill(-1));
+    const clueGrid = Array.from({ length: N }, () => Array(N).fill(0));
+    const clueAt = Array.from({ length: N }, () => Array(N).fill(null));
+    const chosen = [];
+    const solutions = [];
+  
+    for (const clue of puzzleClues) {
+      clueGrid[clue.r][clue.c] += 1;
+      clueAt[clue.r][clue.c] = clue;
+    }
+  
+    // Prefix sums let us count clues inside any rectangle in constant time.
+    const prefix = Array.from({ length: N + 1 }, () => Array(N + 1).fill(0));
+  
+    for (let r = 0; r < N; r += 1) {
+      for (let c = 0; c < N; c += 1) {
+        prefix[r + 1][c + 1] =
+          clueGrid[r][c] +
+          prefix[r][c + 1] +
+          prefix[r + 1][c] -
+          prefix[r][c];
+      }
+    }
+  
+    function clueCount(rect) {
+      return (
+        prefix[rect.r2 + 1][rect.c2 + 1] -
+        prefix[rect.r1][rect.c2 + 1] -
+        prefix[rect.r2 + 1][rect.c1] +
+        prefix[rect.r1][rect.c1]
+      );
+    }
+  
+    // Keep only rectangles that contain exactly one clue and match its shape.
+    const candidates = [];
+    const candidateIdsByCell = Array.from({ length: N }, () =>
+      Array.from({ length: N }, () => [])
+    );
+  
+    for (let id = 0; id < geometry.rectangles.length; id += 1) {
+      const rect = geometry.rectangles[id];
+      if (clueCount(rect) !== 1) continue;
+  
+      let clue = null;
+      for (const [r, c] of geometry.cellsByRectangle[id]) {
+        if (clueAt[r][c]) {
+          clue = clueAt[r][c];
+          break;
+        }
+      }
+      if (!clue) continue;
+  
+      const width = rect.c2 - rect.c1 + 1;
+      const height = rect.r2 - rect.r1 + 1;
+  
+      if (
+        (clue.symbol === "＋" && width !== height) ||
+        (clue.symbol === "—" && width <= height) ||
+        (clue.symbol === "|" && height <= width)
+      ) {
+        continue;
+      }
+  
+      const candidateId = candidates.length;
+      candidates.push({ rect, cells: geometry.cellsByRectangle[id] });
+  
+      for (const [r, c] of geometry.cellsByRectangle[id]) {
+        candidateIdsByCell[r][c].push(candidateId);
+      }
+    }
+  
+    let nodes = 0;
+    let stopped = false;
+  
+    function search(covered) {
+      if (solutions.length >= 2 || stopped) return;
+  
+      nodes += 1;
+      if (nodes > nodeLimit || performance.now() >= deadline) {
+        stopped = true;
+        return;
+      }
+  
+      if (covered === N * N) {
+        solutions.push(chosen.map(rect => ({ ...rect })));
+        return;
+      }
+  
+      // Choose the uncovered cell with the fewest currently valid rectangles.
+      let bestOptions = null;
+  
+      for (let r = 0; r < N; r += 1) {
+        for (let c = 0; c < N; c += 1) {
+          if (owner[r][c] !== -1) continue;
+  
+          const options = [];
+  
+          for (const candidateId of candidateIdsByCell[r][c]) {
+            const candidate = candidates[candidateId];
+            let clear = true;
+  
+            for (const [rr, cc] of candidate.cells) {
+              if (owner[rr][cc] !== -1) {
+                clear = false;
+                break;
+              }
+            }
+  
+            if (
+              clear &&
+              !candidateCreatesFourWayCorner(
+                candidate.rect,
+                candidateId,
+                owner
+              )
+            ) {
+              options.push(candidateId);
+            }
+          }
+  
+          if (bestOptions === null || options.length < bestOptions.length) {
+            bestOptions = options;
+            if (bestOptions.length <= 1) break;
+          }
+        }
+  
+        if (bestOptions !== null && bestOptions.length <= 1) break;
+      }
+  
+      if (!bestOptions?.length) return;
+  
+      for (const candidateId of bestOptions) {
+        if (solutions.length >= 2 || stopped) return;
+  
+        const candidate = candidates[candidateId];
+        const rect = candidate.rect;
+  
+        chosen.push(rect);
+        for (const [r, c] of candidate.cells) {
+          owner[r][c] = candidateId;
+        }
+  
+        search(covered + candidate.cells.length);
+  
+        for (const [r, c] of candidate.cells) {
+          owner[r][c] = -1;
+        }
+        chosen.pop();
+      }
+    }
+  
+    search(0);
+  
+    return {
+      solutions,
+      // True means the search completed without hitting its limits.
+      exhaustive: !stopped && solutions.length < 2
+    };
+  }
+  
+  function buildPuzzle() {
+    N = Number($("size").value) || 7;
+  
+    const deadline = performance.now() + 10000;
+  
+    const settings = {
+      7: { attempts: 30, roundsPerTarget: 12, nodeLimit: 50000 },
+      8: { attempts: 24, roundsPerTarget: 14, nodeLimit: 70000 },
+      9: { attempts: 18, roundsPerTarget: 16, nodeLimit: 90000 },
+      10: { attempts: 12, roundsPerTarget: 18, nodeLimit: 110000 }
+    };
+  
+    const config = settings[N] || settings[7];
+    let fallback = null;
+    let unique = null;
+  
+    for (
+      let attempt = 0;
+      attempt < config.attempts &&
+      performance.now() < deadline &&
+      !unique;
+      attempt += 1
+    ) {
+      const target = randomTiling();
+      if (hasFourWayCorner(target) || !hasAllThreeSymbols(target)) continue;
+  
+      let positions = chooseCluePositions(target, []);
+      const counterexamples = [];
+  
+      for (
+        let round = 0;
+        round < config.roundsPerTarget &&
+        performance.now() < deadline;
+        round += 1
+      ) {
+        const candidateClues = cluesForTiling(target, positions);
+        fallback = { clues: candidateClues, regions: target };
+  
+        const result = findPuzzleSolutions(candidateClues, {
+          nodeLimit: config.nodeLimit,
+          deadline
+        });
+  
+        if (
+          result.exhaustive &&
+          result.solutions.length === 1 &&
+          sameTiling(result.solutions[0], target)
+        ) {
+          unique = fallback;
+          break;
+        }
+  
+        const alternative = result.solutions.find(
+          solution => !sameTiling(solution, target)
+        );
+  
+        if (!alternative) {
+          if (result.exhaustive) break;
+          continue;
+        }
+  
+        if (!counterexamples.some(old => sameTiling(old, alternative))) {
+          counterexamples.push(alternative);
+        }
+  
+        positions = chooseCluePositions(target, counterexamples, positions);
+      }
+    }
+  
+    const chosen = unique || fallback;
+  
+    if (!chosen) {
+      console.warn("Tatamibari: no candidate puzzle generated.");
+      setStatus(t("fresh"));
+      return;
+    }
+  
+    if (!unique) {
+      console.warn(
+        "Tatamibari: displaying a valid puzzle; uniqueness was not confirmed."
+      );
+    }
+  
+    clues = chosen.clues;
+    placed = [];
+    history = [];
+    firstCorner = null;
+    lastClick = { time: 0, r: -1, c: -1 };
+  
+    render();
+    setStatus(t("fresh"));
   }
 
   function render() {
@@ -796,10 +1334,15 @@ button:focus-visible, select:focus-visible {
       setStatus(t("ready"));
     }
   }
+  
+  function queuePuzzleBuild() {
+    setStatus(t("generating"));
+    setTimeout(buildPuzzle, 50);
+  }
 
-  $("new").addEventListener("click", buildPuzzle);
 
-  $("size").addEventListener("change", buildPuzzle);
+  $("new").addEventListener("click", queuePuzzleBuild);
+  $("size").addEventListener("change", queuePuzzleBuild);
 
   $("undo").addEventListener("click", () => {
     if (!history.length) {
@@ -820,13 +1363,12 @@ button:focus-visible, select:focus-visible {
     applyLanguage();
   });
 
-  // Ensure the initial board uses the currently selected size.
-  if (![7, 10, 14, 20].includes(Number($("size").value))) {
+  if (![7, 8, 9, 10].includes(Number($("size").value))) {
     $("size").value = "7";
   }
   N = Number($("size").value);
   applyLanguage();
-  buildPuzzle();
+  queuePuzzleBuild();
 })();
 const mosaicColors = ["#1d1719","#211a1c","#241d1f","#282123","#2b2426",];
 </script>
