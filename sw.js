@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "games-";
-const CACHE_NAME = `${CACHE_PREFIX}261218`;
+const CACHE_NAME = `${CACHE_PREFIX}261220`;
 
 const FILES_TO_CACHE = [
   "/2048/index.html",
@@ -18,6 +18,7 @@ const FILES_TO_CACHE = [
   "/freecell/index.html",
   "/froggy/index.html",
   "/hex/index.html",
+  "/hitori/index.html",
   "/hockey/index.html",
   "/labyrinth/index.html",
   "/lightsout/index.html",

@@ -1,0 +1,822 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hitori — Ocean Puzzle</title>
+<style>
+:root {
+  --deepest:#031d35;
+  --foam:#dffcff;
+  --sand:#f8d889;
+  --coral:#ff806b;
+  --mint:#6af0c4;
+  --white:#fff;
+}
+* { box-sizing:border-box }
+html { color-scheme:dark }
+body {
+  margin:0;
+  min-height:100vh;
+  color:var(--white);
+  font:15px Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  background:
+    radial-gradient(circle at 18% 12%,rgba(34,202,207,.32),transparent 24rem),
+    radial-gradient(circle at 85% 25%,rgba(255,128,107,.18),transparent 20rem),
+    linear-gradient(180deg,#03192d 0%,#064c6e 48%,#021827 100%);
+  overflow-x:hidden;
+}
+body::before,body::after {
+  content:"";
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+  background-image:
+    radial-gradient(circle,rgba(223,252,255,.62) 0 2px,transparent 3px),
+    radial-gradient(circle,rgba(25,199,201,.42) 0 1px,transparent 2px);
+  background-size:200px 300px,150px 250px;
+}
+button,select { font:inherit }
+button:focus-visible,select:focus-visible {
+  outline:3px solid var(--white);
+  outline-offset:3px;
+}
+main.layout {
+  position:relative;
+  z-index:1;
+  width:min(96vw,1200px);
+  min-height:100svh;
+  margin:auto;
+  padding:20px 0;
+  display:grid;
+  grid-template-areas:
+    "board header"
+    "board status"
+    "board instructions"
+    "board language";
+  grid-template-columns:minmax(0,1fr) minmax(260px,340px);
+  align-content:center;
+  align-items:start;
+  gap:12px 28px;
+}
+.header { grid-area:header }
+h1 {
+  margin:0 0 4px;
+  color:var(--sand);
+  font-size:clamp(2rem,5vw,2.8rem);
+  letter-spacing:.06em;
+  line-height:1;
+  text-shadow:0 2px 0 #9b6d2a,0 0 18px rgba(248,216,137,.4);
+}
+.subtitle { margin:9px 0 14px;color:var(--foam);opacity:.9 }
+.eyebrow {
+  margin:0 0 7px;
+  color:var(--mint);
+  font-size:.7rem;
+  font-weight:800;
+  letter-spacing:.18em;
+}
+.bar {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+  padding:10px;
+  border:1px solid rgba(223,252,255,.24);
+  border-radius:14px;
+  background:rgba(3,29,53,.64);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.1);
+}
+button,select {
+  padding:7px 10px;
+  color:var(--white);
+  border:1px solid rgba(223,252,255,.4);
+  border-radius:8px;
+  background:rgba(3,29,53,.72);
+  cursor:pointer;
+}
+button:hover,select:hover { filter:brightness(1.15) }
+.board-area {
+  grid-area:board;
+  min-width:0;
+  display:grid;
+  justify-items:center;
+  align-self:center;
+}
+.board-shell {
+  width:min(100%,calc(100svh - 40px));
+  padding:8px;
+  border:2px solid rgba(248,216,137,.8);
+  border-radius:22px;
+  background:linear-gradient(135deg,#e9bd62,#7f5725 48%,#f8d889);
+  box-shadow:0 8px 0 rgba(42,29,11,.5),0 0 25px rgba(25,199,201,.35);
+}
+#board {
+  width:100%;
+  aspect-ratio:1;
+  display:grid;
+  grid-template-columns:repeat(var(--n),minmax(0,1fr));
+  grid-template-rows:repeat(var(--n),minmax(0,1fr));
+  gap:6px;
+  padding:8px;
+  overflow:hidden;
+  border:4px solid #032944;
+  border-radius:16px;
+  background:linear-gradient(180deg,rgba(12,116,143,.9),rgba(2,38,66,.98));
+  box-shadow:inset 0 0 22px #011525;
+  touch-action:manipulation;
+}
+.cell {
+  position:relative;
+  min-width:0;
+  min-height:0;
+  display:grid;
+  place-items:center;
+  padding:0;
+  overflow:hidden;
+  aspect-ratio:1;
+  border:2px solid rgba(223,252,255,.4);
+  border-radius:clamp(5px,1.2vw,13px);
+  color:#03243b;
+  background:linear-gradient(145deg,#c5dfe0,#78b9bd 55%,#397e91);
+  container-type:inline-size;
+  line-height:1;
+  box-shadow:inset 0 0 14px rgba(0,40,68,.35),0 3px 0 rgba(1,22,38,.45);
+  transition:transform .15s,filter .15s,background .15s;
+  cursor:pointer;
+}
+.cell-emoji { font-size:62cqi;line-height:1;}
+.cell:hover { filter:brightness(1.1);transform:translateY(-1px) }
+.cell.black {
+  color:rgba(223,252,255,.2);
+  border-color:rgba(25,199,201,.38);
+  background:linear-gradient(145deg,#064766,#021b31);
+  box-shadow:inset 0 0 15px #001321;
+}
+.cell.black .cell-emoji {
+  opacity: .55;
+  filter: brightness(.55);
+}
+.cell.error { outline:3px solid var(--coral);outline-offset:-3px }
+#board.complete .cell:not(.black) {
+  filter:brightness(1.25) saturate(1.15);
+}
+#status {
+  grid-area:status;
+  min-height:24px;
+  color:var(--sand);
+  text-align:center;
+  font-size:.92rem;
+  font-weight:700;
+}
+#status.success { color:var(--mint) }
+.instructions { grid-area:instructions;color:var(--foam);font-size:.84rem;line-height:1.5 }
+.instructions b { color:var(--sand) }
+.instructions ul { margin:6px 0 0;padding-left:20px }
+.instructions li { margin:4px 0 }
+.language-control {
+  grid-area:language;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  color:var(--foam);
+  font-size:.86rem;
+}
+.language-control select { min-width:170px }
+@media(max-width:700px) {
+  main.layout {
+    width:min(92vw,560px);
+    min-height:100svh;
+    padding:16px 0 28px;
+    grid-template-areas:"header" "board" "status" "instructions" "language";
+    grid-template-columns:1fr;
+    align-content:start;
+    gap:12px;
+  }
+  .board-area { align-self:auto }
+  .board-shell { width:100% }
+  .language-control { justify-content:center }
+}
+@media(max-width:430px) {
+  #board { gap:4px;padding:6px }
+  .cell { border-width:1px }
+}
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after {
+    scroll-behavior:auto!important;
+    animation-duration:.01ms!important;
+    transition-duration:.01ms!important;
+  }
+}
+</style>
+</head>
+<body>
+<main class="layout">
+  <section class="header">
+    <p class="eyebrow" id="eyebrow">A LITTLE UNDERSEA LOGIC</p>
+    <h1 id="title">Hitori</h1>
+    <p class="subtitle" id="subtitle">Dive in and clear the duplicates.</p>
+    <div class="bar">
+      <label for="size" id="sizeLabel">Size</label>
+      <select id="size" aria-label="Size">
+        <option value="5" selected>5×5</option>
+        <option value="6">6x6</option>
+        <option value="7">7x7</option>
+      </select>
+      <button id="new" type="button">New puzzle</button>
+      <button id="reset" type="button">Reset marks</button>
+      <button id="check" type="button">Check</button>
+    </div>
+  </section>
+
+  <div class="board-area">
+    <div class="board-shell">
+      <div id="board" role="grid" aria-label="Hitori board"></div>
+    </div>
+  </div>
+
+  <div id="status" aria-live="polite"></div>
+
+  <section class="instructions">
+    <b id="howToPlay">How to play:</b>
+    <ul>
+      <li id="instructionOne">Tap a sea creature to shade its cell.</li>
+      <li id="instructionTwo">Unshaded cells cannot repeat an emoji in any row or column.</li>
+      <li id="instructionThree">Shaded cells cannot touch horizontally or vertically, and all unshaded cells must stay connected.</li>
+    </ul>
+  </section>
+
+  <div class="language-control">
+    <label for="language" id="languageLabel">Language</label>
+    <select id="language" aria-label="Language">
+      <option value="en">English</option>
+      <option value="es">Español</option>
+      <option value="zh">中文</option>
+    </select>
+  </div>
+</main>
+
+<script>
+(() => {
+  const text = {
+    en: {
+      lang: "en-GB", language: "Language", eyebrow: "A LITTLE UNDERSEA LOGIC",
+      title: "Hitori Reef", pageTitle: "Hitori Reef — Ocean Logic Puzzle",
+      subtitle: "Dive in and clear the duplicates.", size: "Size",
+      newPuzzle: "New puzzle", reset: "Reset marks", check: "Check",
+      how: "How to play:", one: "Tap a sea creature to shade its cell.",
+      two: "Unshaded cells cannot repeat an emoji in any row or column.",
+      three: "Shaded cells cannot touch horizontally or vertically, and all unshaded cells must stay connected.",
+      generating: "Generating puzzle...", ready: "Shade repeated creatures to solve the puzzle.",
+      solved: "Brilliant! The reef is clear — puzzle solved!",
+      invalid: "Not solved yet — check the highlighted cells.",
+      aria: "Row {r}, column {c}, {emoji}{state}",
+      shaded: ", shaded", clear: ", unshaded"
+    },
+    es: {
+      lang: "es-ES", language: "Idioma", eyebrow: "UN POCO DE LÓGICA SUBMARINA",
+      title: "Arrecife Solitario", pageTitle: "Arrecife Solitario — Acertijo Submarino",
+      subtitle: "Sumérgete y elimina los duplicados.", size: "Tamaño",
+      newPuzzle: "Nuevo puzle", reset: "Quitar marcas", check: "Comprobar",
+      how: "Cómo jugar:", one: "Toca un animal marino para sombrear su casilla.",
+      two: "No puede haber animales repetidos en las filas ni columnas sin sombrear.",
+      three: "Las casillas sombreadas no pueden tocarse en horizontal ni en vertical, y todas las casillas sin sombrear deben estar conectadas.",
+      generating: "Generando el puzle...", ready: "Sombrea los animales repetidos para resolver el puzle.",
+      solved: "¡Genial! El arrecife está despejado. ¡Puzle resuelto!",
+      invalid: "Aún no está resuelto: revisa las casillas señaladas.",
+      aria: "Fila {r}, columna {c}, {emoji}{state}",
+      shaded: ", sombreada", clear: ", sin sombrear"
+    },
+    zh: {
+      lang: "zh-Hant-HK", language: "語言", eyebrow: "海底邏輯小挑戰",
+      title: "獨島", pageTitle: "獨島 — 海洋邏輯解謎",
+      subtitle: "潛入海底，清除重複嘅海洋生物。", size: "大小",
+      newPuzzle: "新謎題", reset: "清除標記", check: "檢查",
+      how: "玩法：", one: "撳海洋生物嚟塗黑格仔。",
+      two: "未塗黑嘅格仔，每行同每列都唔可以有重複嘅生物。",
+      three: "塗黑咗嘅格仔唔可以上下左右相連，而且所有未塗黑嘅格仔必須保持連貫。",
+      generating: "正在產生謎題……", ready: "塗黑重複嘅海洋生物，完成謎題。",
+      solved: "搞掂！珊瑚礁清理好喇，謎題完成！",
+      invalid: "仲未搞掂，請檢查有問題嘅格仔。",
+      aria: "第 {r} 行，第 {c} 列，{emoji}{state}",
+      shaded: "，已塗黑", clear: "，未塗黑"
+    }
+  };
+
+  const seaLife = ["🐙", "🫍", "🦀", "🐠", "🐡", "🦭", "🐬", "🐢", "🪼", "🪸", "🦞"];
+  const board = document.getElementById("board");
+  const sizeSelect = document.getElementById("size");
+  const languageSelect = document.getElementById("language");
+  const status = document.getElementById("status");
+
+  let lang = "en";
+  let n = 5;
+  let puzzle = [];
+  let shaded = [];
+  let statusKey = "ready";
+
+  const tr = key => text[lang][key];
+
+  function shuffle(array) {
+    for (let i = array.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [array[i], array[j]] = [array[j], array[i]];
+    }
+    return array;
+  }
+
+  function setStatus(key, success = false) {
+    statusKey = key;
+    status.textContent = tr(key);
+    status.classList.toggle("success", success);
+  }
+
+  function applyLanguage() {
+    const t = text[lang];
+    document.documentElement.lang = t.lang;
+    document.title = t.pageTitle;
+    document.getElementById("languageLabel").textContent = t.language;
+    document.getElementById("title").textContent = t.title;
+    document.getElementById("eyebrow").textContent = t.eyebrow;
+    document.getElementById("subtitle").textContent = t.subtitle;
+    document.getElementById("sizeLabel").textContent = t.size;
+    document.getElementById("new").textContent = t.newPuzzle;
+    document.getElementById("reset").textContent = t.reset;
+    document.getElementById("check").textContent = t.check;
+    document.getElementById("howToPlay").textContent = t.how;
+    document.getElementById("instructionOne").textContent = t.one;
+    document.getElementById("instructionTwo").textContent = t.two;
+    document.getElementById("instructionThree").textContent = t.three;
+    languageSelect.value = lang;
+    setStatus(statusKey, statusKey === "solved");
+    render();
+  }
+
+  const FALLBACK_PUZZLES = {
+    5: [
+      [[2,5,1,3,5],[2,3,2,3,1],[3,2,4,2,5],[1,2,5,4,4],[4,3,3,5,4]],
+      [[1,3,5,4,3],[3,1,4,5,4],[4,3,3,4,5],[2,5,1,3,4],[2,2,1,1,5]],
+      [[5,5,5,1,1],[4,2,1,3,5],[3,4,3,4,1],[1,3,1,2,4],[2,2,5,4,4]],
+      [[2,2,3,5,5],[2,2,5,1,1],[3,4,1,2,5],[4,1,2,1,2],[3,1,4,3,2]]
+    ],
+    6: [
+      [[4,3,2,6,2,3],[3,5,2,1,3,3],[3,1,5,1,4,6],[2,4,3,2,5,5],[6,6,1,2,3,4],[1,6,4,3,4,2]],
+      [[4,3,5,4,4,5],[6,4,5,2,1,3],[3,2,4,5,6,6],[4,5,2,1,6,1],[2,5,5,4,3,1],[6,6,1,6,2,2]],
+      [[2,4,3,5,5,1],[6,5,1,5,4,3],[4,6,5,3,2,4],[3,5,1,4,1,3],[5,5,2,1,6,3],[4,2,2,3,1,5]],
+      [[5,5,3,4,6,5],[3,2,2,5,1,6],[2,1,6,4,5,5],[2,2,5,2,4,3],[1,6,5,3,5,4],[1,4,1,4,2,3]]
+    ],
+    7: [
+      [[4,4,2,5,3,5,7],[5,3,7,1,4,6,1],[4,3,5,2,7,2,6],[5,1,4,6,5,2,6],[6,5,1,2,2,4,3],[3,1,4,1,6,6,5],[7,7,2,6,1,5,2]],
+      [[3,1,3,2,4,7,2],[5,5,2,7,7,6,1],[1,7,6,4,6,5,6],[2,5,3,2,5,4,6],[6,4,1,5,5,2,6],[4,7,7,4,3,1,2],[2,2,6,1,6,3,1]],
+      [[3,5,1,3,4,1,2],[4,1,5,6,7,6,3],[1,1,4,6,3,1,2],[2,2,6,7,5,4,6],[2,4,6,5,5,1,1],[7,3,1,5,6,2,4],[1,6,5,1,5,5,3]],
+      [[7,5,1,1,3,4,5],[6,4,7,3,1,3,5],[6,2,3,5,4,4,6],[3,7,6,2,2,1,4],[4,1,3,4,6,4,1],[3,1,2,3,5,2,7],[7,3,1,4,3,6,6]]
+    ]
+  };
+  
+  function makeFallbackPuzzle(size) {
+    const fallbacks = FALLBACK_PUZZLES[size];
+  
+    if (!fallbacks?.length) {
+      throw new Error(`No fallback puzzles configured for size ${size}`);
+    }
+  
+    const source = fallbacks[Math.floor(Math.random() * fallbacks.length)];
+  
+    // Pick independent horizontal and vertical reflections.
+    const flipRows = Math.random() < 0.5;
+    const flipCols = Math.random() < 0.5;
+  
+    const numbers = Array.from({ length: size }, (_, i) => i + 1);
+    const emojiPool = shuffle(seaLife.slice()).slice(0, size);
+    const emojiForNumber = new Map(
+      shuffle(numbers.slice()).map((number, i) => [number, emojiPool[i]])
+    );
+  
+    return Array.from({ length: size }, (_, r) => {
+      const sourceR = flipRows ? size - 1 - r : r;
+  
+      return Array.from({ length: size }, (_, c) => {
+        const sourceC = flipCols ? size - 1 - c : c;
+        return emojiForNumber.get(source[sourceR][sourceC]);
+      });
+    });
+  }
+
+  function connectedWhites(mask) {
+    let start = null;
+    let total = 0;
+
+    for (let r = 0; r < n; r += 1) {
+      for (let c = 0; c < n; c += 1) {
+        if (!mask[r][c]) {
+          total += 1;
+          if (!start) start = [r, c];
+        }
+      }
+    }
+
+    if (!start) return false;
+
+    const seen = new Set([start.join(",")]);
+    const stack = [start];
+
+    while (stack.length) {
+      const [r, c] = stack.pop();
+
+      for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nr = r + dr;
+        const nc = c + dc;
+        const key = `${nr},${nc}`;
+
+        if (
+          nr >= 0 && nr < n && nc >= 0 && nc < n &&
+          !mask[nr][nc] && !seen.has(key)
+        ) {
+          seen.add(key);
+          stack.push([nr, nc]);
+        }
+      }
+    }
+
+    return seen.size === total;
+  }
+
+  function remainingWhitesCanConnect(mask) {
+    return connectedWhites(mask);
+  }
+
+  function makeSolutionMask() {
+    const maxTarget = Math.max(
+      4,
+      Math.round(n * n * (0.22 + Math.random() * 0.08))
+    );
+  
+    for (let target = maxTarget; target >= 4; target -= 1) {
+      for (let attempt = 0; attempt < 6000; attempt += 1) {
+        const mask = Array.from({ length: n }, () => Array(n).fill(false));
+        const cells = shuffle(
+          Array.from({ length: n * n }, (_, i) => [
+            Math.floor(i / n),
+            i % n,
+          ])
+        );
+  
+        let blackCount = 0;
+  
+        for (const [r, c] of cells) {
+          if (blackCount >= target) break;
+  
+          const touchesBlack =
+            (r > 0 && mask[r - 1][c]) ||
+            (r + 1 < n && mask[r + 1][c]) ||
+            (c > 0 && mask[r][c - 1]) ||
+            (c + 1 < n && mask[r][c + 1]);
+  
+          if (touchesBlack) continue;
+  
+          mask[r][c] = true;
+  
+          if (connectedWhites(mask)) {
+            blackCount += 1;
+          } else {
+            mask[r][c] = false;
+          }
+        }
+  
+        if (blackCount === target && connectedWhites(mask)) {
+          return mask;
+        }
+      }
+    }
+  
+    throw new Error(
+      `Could not generate a connected, non-adjacent mask for size ${n}.`
+    );
+  }
+
+  function makeCandidate() {
+    const solutionMask = makeSolutionMask();
+    const rows = shuffle(Array.from({ length: n }, (_, i) => i));
+    const cols = shuffle(Array.from({ length: n }, (_, i) => i));
+    const symbols = shuffle(seaLife.slice()).slice(0, n);
+  
+    const solution = Array.from({ length: n }, (_, r) =>
+      Array.from({ length: n }, (_, c) =>
+        symbols[(rows[r] + cols[c]) % n]
+      )
+    );
+  
+    const candidate = solution.map(row => row.slice());
+  
+    for (let r = 0; r < n; r += 1) {
+      for (let c = 0; c < n; c += 1) {
+        if (!solutionMask[r][c]) continue;
+  
+        const adjacentSources = [
+          [r - 1, c],
+          [r + 1, c],
+          [r, c - 1],
+          [r, c + 1]
+        ].filter(([sr, sc]) =>
+          sr >= 0 && sr < n &&
+          sc >= 0 && sc < n &&
+          !solutionMask[sr][sc]
+        );
+  
+        const rowOrColumnSources = [];
+  
+        for (let x = 0; x < n; x += 1) {
+          if (!solutionMask[r][x]) rowOrColumnSources.push([r, x]);
+          if (!solutionMask[x][c]) rowOrColumnSources.push([x, c]);
+        }
+  
+        const useAdjacent =
+          adjacentSources.length > 0 && Math.random() < 0.75;
+  
+        const sources = useAdjacent
+          ? adjacentSources
+          : rowOrColumnSources;
+  
+        if (sources.length > 0) {
+          const [sr, sc] = sources[Math.floor(Math.random() * sources.length)];
+          candidate[r][c] = solution[sr][sc];
+        }
+      }
+    }
+  
+    return candidate;
+  }
+
+  function findSolutions(deadline, limit = 2) {
+    const mask = Array.from({ length: n }, () => Array(n).fill(false));
+    let solutions = 0;
+    let timedOut = false;
+
+    function canShade(r, c) {
+      return !(
+        (r > 0 && mask[r - 1][c]) ||
+        (r + 1 < n && mask[r + 1][c]) ||
+        (c > 0 && mask[r][c - 1]) ||
+        (c + 1 < n && mask[r][c + 1])
+      );
+    }
+
+    function whiteIsConsistent(r, c) {
+      const value = puzzle[r][c];
+    
+      for (let x = 0; x < c; x += 1) {
+        if (!mask[r][x] && puzzle[r][x] === value) return false;
+      }
+    
+      for (let y = 0; y < r; y += 1) {
+        if (!mask[y][c] && puzzle[y][c] === value) return false;
+      }
+    
+      return true;
+    }
+
+
+    function visit(index) {
+      if (solutions >= limit) return;
+      if (performance.now() >= deadline) {
+        timedOut = true;
+        return;
+      }
+
+      if (index === n * n) {
+        if (connectedWhites(mask)) solutions += 1;
+        return;
+      }
+
+      const r = Math.floor(index / n);
+      const c = index % n;
+
+      if (whiteIsConsistent(r, c)) {
+        visit(index + 1);
+      }
+
+      if (solutions >= limit || timedOut) return;
+
+      if (canShade(r, c)) {
+        mask[r][c] = true;
+
+        if (remainingWhitesCanConnect(mask)) {
+          visit(index + 1);
+        }
+
+        mask[r][c] = false;
+      }
+    }
+
+    visit(0);
+    return { solutions, timedOut };
+  }
+
+  function waitForPaint() {
+    return new Promise(resolve => {
+      requestAnimationFrame(() => requestAnimationFrame(resolve));
+    });
+  }
+
+  async function generatePuzzle() {
+    setStatus("generating");
+    await waitForPaint();
+
+    n = Number(sizeSelect.value);
+    board.classList.remove("complete");
+
+    const deadline = performance.now() + 10000;
+    let latestCandidate = null;
+    let uniquenessConfirmed = false;
+
+    while (performance.now() < deadline) {
+      try {
+        latestCandidate = makeCandidate();
+      } catch (error) {
+        console.warn(
+          `Puzzle generation failed for size ${n}; using a verified fallback.`,
+          error
+        );
+        break;
+      }
+    
+      puzzle = latestCandidate;
+      const result = findSolutions(deadline, 2);
+    
+      if (result.solutions === 1 && !result.timedOut) {
+        uniquenessConfirmed = true;
+        break;
+      }
+    
+      if (result.timedOut) break;
+    }
+
+    let verifiedPuzzle = uniquenessConfirmed ? latestCandidate : null;
+    
+    if (!verifiedPuzzle) {
+      verifiedPuzzle = makeFallbackPuzzle(n);
+      console.warn(
+        `Puzzle generation failed or timed out; using a verified ${n}×${n} fallback.`
+      );
+    }
+    
+    puzzle = verifiedPuzzle;
+    shaded = Array.from({ length: n }, () => Array(n).fill(false));
+    board.style.setProperty("--n", n);
+    setStatus("ready");
+    render();
+  }
+
+  function render() {
+    if (!puzzle.length) return;
+
+    board.style.setProperty("--n", n);
+    board.replaceChildren();
+
+    for (let r = 0; r < n; r += 1) {
+      for (let c = 0; c < n; c += 1) {
+        const cell = document.createElement("button");
+        cell.type = "button";
+        cell.className = "cell" + (shaded[r][c] ? " black" : "");
+
+        const emoji = document.createElement("span");
+        emoji.className = "cell-emoji";
+        emoji.textContent = puzzle[r][c];
+        cell.append(emoji);
+
+        cell.setAttribute("role", "gridcell");
+        cell.setAttribute("aria-pressed", String(shaded[r][c]));
+        cell.setAttribute(
+          "aria-label",
+          tr("aria")
+            .replace("{r}", r + 1)
+            .replace("{c}", c + 1)
+            .replace("{emoji}", puzzle[r][c])
+            .replace("{state}", shaded[r][c] ? tr("shaded") : tr("clear"))
+        );
+
+        cell.addEventListener("click", () => {
+          shaded[r][c] = !shaded[r][c];
+          render();
+          checkPuzzle(false);
+        });
+
+        board.append(cell);
+      }
+    }
+  }
+
+  function checkPuzzle(showErrors = true) {
+    const errors = new Set();
+    let duplicates = false;
+    let adjacentBlacks = false;
+
+    for (let r = 0; r < n; r += 1) {
+      const seen = new Map();
+
+      for (let c = 0; c < n; c += 1) {
+        if (shaded[r][c]) continue;
+
+        const emoji = puzzle[r][c];
+        if (seen.has(emoji)) {
+          duplicates = true;
+          errors.add(`${r},${c}`);
+          errors.add(`${r},${seen.get(emoji)}`);
+        } else {
+          seen.set(emoji, c);
+        }
+      }
+    }
+
+    for (let c = 0; c < n; c += 1) {
+      const seen = new Map();
+
+      for (let r = 0; r < n; r += 1) {
+        if (shaded[r][c]) continue;
+
+        const emoji = puzzle[r][c];
+        if (seen.has(emoji)) {
+          duplicates = true;
+          errors.add(`${r},${c}`);
+          errors.add(`${seen.get(emoji)},${c}`);
+        } else {
+          seen.set(emoji, r);
+        }
+      }
+    }
+
+    for (let r = 0; r < n; r += 1) {
+      for (let c = 0; c < n; c += 1) {
+        if (
+          shaded[r][c] &&
+          ((r + 1 < n && shaded[r + 1][c]) ||
+            (c + 1 < n && shaded[r][c + 1]))
+        ) {
+          adjacentBlacks = true;
+          errors.add(`${r},${c}`);
+          if (r + 1 < n) errors.add(`${r + 1},${c}`);
+          if (c + 1 < n) errors.add(`${r},${c + 1}`);
+        }
+      }
+    }
+
+    const connected = connectedWhites(shaded);
+
+    if (!connected) {
+      for (let r = 0; r < n; r += 1) {
+        for (let c = 0; c < n; c += 1) {
+          if (!shaded[r][c]) errors.add(`${r},${c}`);
+        }
+      }
+    }
+
+    const solved = !duplicates && !adjacentBlacks && connected;
+
+    [...board.children].forEach((cell, i) => {
+      const key = `${Math.floor(i / n)},${i % n}`;
+      cell.classList.toggle("error", showErrors && !solved && errors.has(key));
+    });
+
+    board.classList.toggle("complete", solved);
+
+    if (solved) {
+      setStatus("solved", true);
+    } else if (showErrors) {
+      setStatus("invalid");
+    }
+  }
+
+  document.getElementById("new").addEventListener("click", generatePuzzle);
+
+  document.getElementById("reset").addEventListener("click", () => {
+    shaded = Array.from({ length: n }, () => Array(n).fill(false));
+    board.classList.remove("complete");
+    setStatus("ready");
+    render();
+  });
+
+  document.getElementById("check").addEventListener("click", () => {
+    checkPuzzle(true);
+  });
+
+  sizeSelect.addEventListener("change", generatePuzzle);
+
+  languageSelect.addEventListener("change", () => {
+    lang = languageSelect.value;
+    const url = new URL(location.href);
+    url.searchParams.set("lang", lang);
+    history.replaceState(null, "", url);
+    applyLanguage();
+  });
+
+  const requestedLanguage = new URLSearchParams(location.search).get("lang");
+  if (["en", "es", "zh"].includes(requestedLanguage)) {
+    lang = requestedLanguage;
+  }
+
+  applyLanguage();
+  generatePuzzle();
+})();
+</script>
+</body>
+</html>

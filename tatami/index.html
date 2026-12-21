@@ -227,10 +227,9 @@ button:focus-visible, select:focus-visible {
     <div class="bar">
       <label for="size" id="sizeLabel">Size</label>
       <select id="size" aria-label="Size">
-        <option value="7" selected>7×7</option>
+        <option value="6" selected>6×6</option>
+        <option value="7">7×7</option>
         <option value="8">8×8</option>
-        <option value="9">9×9</option>
-        <option value="10">10×10</option>
       </select>
       <button id="new" type="button">New puzzle</button>
       <button id="undo" type="button">Undo</button>
@@ -344,7 +343,7 @@ button:focus-visible, select:focus-visible {
     },
   
     zh: {
-      title: "畳張",
+      title: "榻榻米",
       size: "大小",
       newPuzzle: "新謎題",
       undo: "復原",
@@ -765,7 +764,12 @@ button:focus-visible, select:focus-visible {
     return clueCounts.some(count => count !== 1);
   }
   
-  function chooseCluePositions(regions, counterexamples, previousPositions = null) {
+  function chooseCluePositions(
+    regions,
+    counterexamples,
+    previousPositions = null,
+    deadline = Infinity
+  ) {
     const symbols = regions.map(rect => {
       const width = rect.c2 - rect.c1 + 1;
       const height = rect.r2 - rect.r1 + 1;
@@ -792,100 +796,94 @@ button:focus-visible, select:focus-visible {
       let blocked = 0;
   
       for (const alternative of counterexamples) {
-        if (alternativeIsRuledOut(alternative, clues)) {
-          blocked += 1;
-        }
+        if (alternativeIsRuledOut(alternative, clues)) blocked++;
+        if (performance.now() >= deadline) break;
       }
   
       return blocked;
     }
   
-    // With no counterexamples yet, use the supplied layout or start randomly.
-    if (!counterexamples.length) {
-      return previousPositions
-        ? previousPositions.map(p => ({ ...p }))
-        : randomPositions();
+    const clone = positions => positions.map(p => ({ r: p.r, c: p.c }));
+    const initial = previousPositions ? clone(previousPositions) : randomPositions();
+    let best = initial;
+    let bestScore = score(best);
+  
+    if (!counterexamples.length || performance.now() >= deadline) {
+      return best;
     }
   
-    // Try several starts to reduce the chance that coordinate search gets
-    // stuck in an unhelpful local optimum.
-    const starts = [
-      previousPositions
-        ? previousPositions.map(p => ({ ...p }))
-        : randomPositions(),
-      randomPositions(),
-      randomPositions()
-    ];
-  
-    let overallBest = starts[0];
-    let overallBestScore = score(overallBest);
+    // Keep the work bounded: a few randomized starts and coordinate-improvement passes.
+    const starts = [initial, randomPositions()];
+    const maxPasses = 3;
   
     for (const start of starts) {
-      const positions = start.map(p => ({ ...p }));
+      if (performance.now() >= deadline) break;
   
-      for (let pass = 0; pass < 7; pass += 1) {
-        let changed = false;
+      const positions = clone(start);
+      let currentScore = score(positions);
+  
+      for (let pass = 0; pass < maxPasses; pass++) {
+        if (performance.now() >= deadline) break;
+  
+        let improvedThisPass = false;
         const order = regions.map((_, i) => i);
   
-        // Shuffle the update order to explore different coordinate paths.
-        for (let i = order.length - 1; i > 0; i -= 1) {
+        for (let i = order.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
           [order[i], order[j]] = [order[j], order[i]];
         }
   
         for (const index of order) {
+          if (performance.now() >= deadline) break;
+  
           const rect = regions[index];
-          let bestPosition = positions[index];
-          let bestScore = score(positions);
+          const oldPosition = positions[index];
+          let bestPosition = oldPosition;
+          let bestLocalScore = currentScore;
   
           const cells = [];
-          for (let r = rect.r1; r <= rect.r2; r += 1) {
-            for (let c = rect.c1; c <= rect.c2; c += 1) {
-              cells.push({ r, c });
-            }
+          for (let r = rect.r1; r <= rect.r2; r++) {
+            for (let c = rect.c1; c <= rect.c2; c++) cells.push({ r, c });
           }
   
-          // Shuffle positions so ties don't always favor the top-left cell.
-          for (let i = cells.length - 1; i > 0; i -= 1) {
+          // Shuffle so equal-scoring positions don't always favor the same corner.
+          for (let i = cells.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
             [cells[i], cells[j]] = [cells[j], cells[i]];
           }
   
           for (const cell of cells) {
+            if (performance.now() >= deadline) break;
+  
             positions[index] = cell;
             const candidateScore = score(positions);
   
-            if (
-              candidateScore > bestScore ||
-              (candidateScore === bestScore && Math.random() < 0.03)
-            ) {
+            if (candidateScore > bestLocalScore) {
               bestPosition = cell;
-              bestScore = candidateScore;
+              bestLocalScore = candidateScore;
             }
           }
   
           positions[index] = bestPosition;
-          if (
-            bestPosition.r !== start[index].r ||
-            bestPosition.c !== start[index].c
-          ) {
-            changed = true;
+  
+          if (bestPosition.r !== oldPosition.r || bestPosition.c !== oldPosition.c) {
+            improvedThisPass = true;
+            currentScore = bestLocalScore;
           }
         }
   
-        if (!changed) break;
+        if (currentScore > bestScore) {
+          best = clone(positions);
+          bestScore = currentScore;
+        }
+  
+        if (!improvedThisPass || bestScore === counterexamples.length) break;
       }
   
-      const finalScore = score(positions);
-      if (finalScore > overallBestScore) {
-        overallBest = positions.map(p => ({ ...p }));
-        overallBestScore = finalScore;
-      }
-  
-      if (overallBestScore === counterexamples.length) break;
+      if (bestScore === counterexamples.length) break;
     }
   
-    return overallBest;
+    return best;
   }
   
   function candidateCreatesFourWayCorner(rect, id, owner) {
@@ -1001,7 +999,7 @@ button:focus-visible, select:focus-visible {
   
   function findPuzzleSolutions(
     puzzleClues,
-    { nodeLimit = 30000, deadline = Infinity } = {}
+    { nodeLimit = 600000, deadline = Infinity } = {}
   ) {
     const geometry = getRectangleGeometry();
     const owner = Array.from({ length: N }, () => Array(N).fill(-1));
@@ -1159,8 +1157,35 @@ button:focus-visible, select:focus-visible {
   
     return {
       solutions,
-      // True means the search completed without hitting its limits.
-      exhaustive: !stopped && solutions.length < 2
+      exhaustive: !stopped && solutions.length < 2,
+      nodes,
+      stopped
+    };
+  }
+
+  const fallbackPuzzles = {
+    6: [{r:0,c:0,symbol:"|"},{r:3,c:0,symbol:"|"},{r:1,c:2,symbol:"—"},{r:2,c:1,symbol:"—"},{r:3,c:5,symbol:"—"},{r:5,c:1,symbol:"—"},{r:5,c:4,symbol:"＋"}],
+    7: [{r:0,c:0,symbol:"—"},{r:6,c:0,symbol:"—"},{r:1,c:1,symbol:"—"},{r:6,c:2,symbol:"|"},{r:0,c:3,symbol:"|"},{r:3,c:3,symbol:"|"},{r:6,c:4,symbol:"|"},{r:0,c:5,symbol:"＋"},{r:1,c:6,symbol:"＋"},{r:2,c:6,symbol:"＋"},{r:4,c:6,symbol:"＋"}],
+    8: [{r:0,c:0,symbol:"—"},{r:5,c:2,symbol:"—"},{r:6,c:4,symbol:"—"},{r:7,c:0,symbol:"|"},{r:4,c:2,symbol:"|"},{r:0,c:7,symbol:"|"},{r:6,c:5,symbol:"|"},{r:0,c:5,symbol:"＋"},{r:6,c:7,symbol:"＋"}]
+  };
+
+  function getVerifiedFallback(size, deadline) {
+    const fallbackClues = fallbackPuzzles[size];
+    if (!fallbackClues) return null;
+  
+    const result = findPuzzleSolutions(fallbackClues, {
+      nodeLimit: Infinity,
+      deadline
+    });
+  
+    if (!result.exhaustive || result.solutions.length !== 1) {
+      console.error(`Tatamibari: stored ${size}×${size} fallback failed uniqueness check.`);
+      return null;
+    }
+  
+    return {
+      clues: fallbackClues,
+      regions: result.solutions[0]
     };
   }
   
@@ -1170,10 +1195,9 @@ button:focus-visible, select:focus-visible {
     const deadline = performance.now() + 10000;
   
     const settings = {
-      7: { attempts: 30, roundsPerTarget: 12, nodeLimit: 50000 },
-      8: { attempts: 24, roundsPerTarget: 14, nodeLimit: 70000 },
-      9: { attempts: 18, roundsPerTarget: 16, nodeLimit: 90000 },
-      10: { attempts: 12, roundsPerTarget: 18, nodeLimit: 110000 }
+      6: { attempts: 80, roundsPerTarget: 12, nodeLimit: Infinity },
+      7: { attempts: 60, roundsPerTarget: 14, nodeLimit: Infinity },
+      8: { attempts: 40, roundsPerTarget: 16, nodeLimit: Infinity }
     };
   
     const config = settings[N] || settings[7];
@@ -1188,9 +1212,9 @@ button:focus-visible, select:focus-visible {
       attempt += 1
     ) {
       const target = randomTiling();
-      if (hasFourWayCorner(target) || !hasAllThreeSymbols(target)) continue;
+      if (hasFourWayCorner(target)) continue;
   
-      let positions = chooseCluePositions(target, []);
+      let positions = chooseCluePositions(target, [], null, deadline);
       const counterexamples = [];
   
       for (
@@ -1201,13 +1225,12 @@ button:focus-visible, select:focus-visible {
       ) {
         const candidateClues = cluesForTiling(target, positions);
         fallback = { clues: candidateClues, regions: target };
-  
+        
         const result = findPuzzleSolutions(candidateClues, {
           nodeLimit: config.nodeLimit,
           deadline
         });
-  
-        if (
+       if (
           result.exhaustive &&
           result.solutions.length === 1 &&
           sameTiling(result.solutions[0], target)
@@ -1216,34 +1239,49 @@ button:focus-visible, select:focus-visible {
           break;
         }
   
-        const alternative = result.solutions.find(
+        const alternatives = result.solutions.filter(
           solution => !sameTiling(solution, target)
         );
-  
-        if (!alternative) {
+        
+        if (alternatives.length === 0) {
           if (result.exhaustive) break;
           continue;
         }
-  
-        if (!counterexamples.some(old => sameTiling(old, alternative))) {
-          counterexamples.push(alternative);
+        
+        let addedCounterexample = false;
+        
+        for (const alternative of alternatives) {
+          if (!counterexamples.some(old => sameTiling(old, alternative))) {
+            counterexamples.push(alternative);
+            addedCounterexample = true;
+          }
         }
-  
-        positions = chooseCluePositions(target, counterexamples, positions);
+        
+        // If both results were already known, this clue layout isn't teaching us
+        // anything new; try another randomized clue placement.
+        if (!addedCounterexample) {
+          positions = chooseCluePositions(target, counterexamples, null, deadline);
+        } else {
+          positions = chooseCluePositions(target, counterexamples, positions, deadline);
+        }
       }
     }
   
-    const chosen = unique || fallback;
-  
+    let chosen = unique;
+    
     if (!chosen) {
-      console.warn("Tatamibari: no candidate puzzle generated.");
+      chosen = getVerifiedFallback(N);
+    }
+    
+    if (!chosen) {
+      console.warn(`Tatamibari: no uniqueness-confirmed ${N}×${N} puzzle available.`);
       setStatus(t("fresh"));
       return;
     }
   
     if (!unique) {
       console.warn(
-        "Tatamibari: displaying a valid puzzle; uniqueness was not confirmed."
+        "Tatamibari: Fallback puzzle used."
       );
     }
   
@@ -1363,8 +1401,8 @@ button:focus-visible, select:focus-visible {
     applyLanguage();
   });
 
-  if (![7, 8, 9, 10].includes(Number($("size").value))) {
-    $("size").value = "7";
+  if (![6,7,8].includes(Number($("size").value))) {
+    $("size").value = "6";
   }
   N = Number($("size").value);
   applyLanguage();
