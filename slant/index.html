@@ -170,10 +170,9 @@ body {
     <label for="size">
       <span data-i18n="sizeLabel">Board size:</span>
       <select id="size">
-        <option value="10">10 × 10</option>
+        <option value="8" selected>8 × 8</option>
+        <option value="12">12 × 12</option>
         <option value="15">15 × 15</option>
-        <option value="20">20 × 20</option>
-        <option value="25">25 × 25</option>
       </select>
     </label>
 
@@ -240,31 +239,7 @@ const COLORS = {
   text: "#ffffff"
 };
 
-const NARROW_BREAKPOINT = 768;
-const NARROW_DEFAULT_SIZE = 10;
-const WIDE_DEFAULT_SIZE = 15;
-
-function isNarrowScreen() {
-  const width =
-    window.innerWidth ||
-    document.documentElement.clientWidth ||
-    document.body.clientWidth ||
-    1024;
-
-  return width < NARROW_BREAKPOINT;
-}
-
-function getDefaultBoardSize() {
-  const controlValue = Number(sizeControl?.value);
-
-  if (!Number.isNaN(controlValue) && controlValue > 0) {
-    return controlValue;
-  }
-
-  return isNarrowScreen() ? NARROW_DEFAULT_SIZE : WIDE_DEFAULT_SIZE;
-}
-
-let boardSize = getDefaultBoardSize();
+let boardSize = 8;
 let board = [];
 let solution = [];
 let clues = [];
@@ -1612,33 +1587,9 @@ sizeControl?.addEventListener("change", () => {
   startNewGame();
 });
 
-let lastWasNarrow = isNarrowScreen();
-
 window.addEventListener("resize", () => {
-  const nowNarrow = isNarrowScreen();
-
-  if (nowNarrow !== lastWasNarrow) {
-    const controlValue = Number(sizeControl?.value);
-    const hasExplicitSize =
-      !Number.isNaN(controlValue) &&
-      controlValue > 0 &&
-      controlValue !== NARROW_DEFAULT_SIZE &&
-      controlValue !== WIDE_DEFAULT_SIZE;
-
-    if (!hasExplicitSize) {
-      boardSize = nowNarrow ? NARROW_DEFAULT_SIZE : WIDE_DEFAULT_SIZE;
-
-      if (sizeControl) {
-        sizeControl.value = String(boardSize);
-      }
-
-      startNewGame();
-    }
-  }
-
   resizeCanvas();
   updateDisplay();
-  lastWasNarrow = nowNarrow;
 });
 
 function getLanguageFromUrl() {
