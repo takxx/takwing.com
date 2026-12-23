@@ -273,18 +273,10 @@ const SUPPORTED_LANGUAGES = new Set(["en", "es", "zh"]);
 
 const translations = {
   en: {
-    documentLang: "en-GB",
-    pageTitle: "Minesweeper",
-    boardLabel: "Board",
-    languageLabel: "Language",
-    small: "Small",
-    medium: "Medium",
-    large: "Large",
-    newGame: "New game",
-    flagOff: "Flag mode: off",
-    flagOn: "Flag mode: on",
-    minesLeft: "Mines left: {count}",
-    time: "Time: {seconds}",
+    documentLang: "en-GB", pageTitle: "Minesweeper", boardLabel: "Board",
+    languageLabel: "Language", small: "Small", medium: "Medium", large: "Large",
+    newGame: "New game", flagOff: "Flag mode: off", flagOn: "Flag mode: on",
+    minesLeft: "Mines left: {count}", time: "Time: {seconds}",
     intro: "Reveal a hex to start. Right-click or use flag mode to place flags.",
     findMines: "Find all the mines.",
     flagModeOnStatus: "Flag mode on: tap a hex to place or remove a flag.",
@@ -299,19 +291,11 @@ const translations = {
     cellEmpty: "Row {row}, column {col}, empty",
     cellAdjacent: "Row {row}, column {col}, {count} adjacent mines"
   },
-
   es: {
-    documentLang: "es-ES",
-    pageTitle: "Buscaminas",
-    boardLabel: "Tablero",
-    languageLabel: "Idioma",
-    small: "Pequeño",
-    medium: "Mediano",
-    large: "Grande",
-    newGame: "Nueva partida",
-    flagOff: "Modo bandera: desactivado",
-    flagOn: "Modo bandera: activado",
-    minesLeft: "Minas restantes: {count}",
+    documentLang: "es-ES", pageTitle: "Buscaminas", boardLabel: "Tablero",
+    languageLabel: "Idioma", small: "Pequeño", medium: "Mediano", large: "Grande",
+    newGame: "Nueva partida", flagOff: "Modo bandera: desactivado",
+    flagOn: "Modo bandera: activado", minesLeft: "Minas restantes: {count}",
     time: "Tiempo: {seconds}",
     intro: "Descubre un hexágono para empezar. Haz clic derecho o activa el modo bandera para colocar banderas.",
     findMines: "Encuentra todas las minas.",
@@ -327,20 +311,11 @@ const translations = {
     cellEmpty: "Fila {row}, columna {col}, vacía",
     cellAdjacent: "Fila {row}, columna {col}, {count} minas adyacentes"
   },
-
   zh: {
-    documentLang: "zh-HK",
-    pageTitle: "掃地雷",
-    boardLabel: "棋盤",
-    languageLabel: "語言",
-    small: "細",
-    medium: "中",
-    large: "大",
-    newGame: "新遊戲",
-    flagOff: "插旗模式：關",
-    flagOn: "插旗模式：開",
-    minesLeft: "剩餘地雷：{count}",
-    time: "時間：{seconds}",
+    documentLang: "zh-HK", pageTitle: "掃地雷", boardLabel: "棋盤",
+    languageLabel: "語言", small: "細", medium: "中", large: "大",
+    newGame: "新遊戲", flagOff: "插旗模式：關", flagOn: "插旗模式：開",
+    minesLeft: "剩餘地雷：{count}", time: "時間：{seconds}",
     intro: "點擊任意六角格開始。使用右鍵或插旗模式來插旗。",
     findMines: "搵出所有地雷。",
     flagModeOnStatus: "插旗模式已開：點擊六角格以插旗或移除旗幟。",
@@ -377,12 +352,10 @@ function getBrowserLanguage() {
 
   for (const preference of preferences) {
     const language = preference.toLowerCase();
-
     if (language.startsWith("es")) return "es";
     if (language.startsWith("zh")) return "zh";
     if (language.startsWith("en")) return "en";
   }
-
   return "en";
 }
 
@@ -390,24 +363,19 @@ function resolveLanguage() {
   const requested = normaliseLanguage(
     new URLSearchParams(window.location.search).get("lang")
   );
-
   if (requested) {
     saveLanguage(requested);
     return requested;
   }
-
   return getSavedLanguage() ?? getBrowserLanguage();
 }
 
 function saveLanguage(language) {
   const validLanguage = normaliseLanguage(language);
   if (!validLanguage) return;
-
   try {
     localStorage.setItem(STORAGE_KEY, validLanguage);
-  } catch {
-    // The language still changes for this page if storage is unavailable.
-  }
+  } catch {}
 }
 
 function getTranslations(language) {
@@ -437,8 +405,6 @@ let timerId = null;
 let statusKey = "intro";
 let statusArgs = {};
 
-// Capture the orientation at startup. Later size changes use the same
-// portrait/landscape layout; rotating the device takes effect after reload.
 const portraitAtLoad = window.innerHeight > window.innerWidth;
 
 function translate(key, args = {}) {
@@ -455,7 +421,6 @@ function applyLanguage() {
   text = getTranslations(language);
   document.documentElement.lang = text.documentLang;
   document.title = text.pageTitle;
-
   document.querySelector("#title").textContent = text.pageTitle;
   document.querySelector("#size-label").textContent = text.boardLabel;
   document.querySelector("#language-label").textContent = text.languageLabel;
@@ -464,7 +429,6 @@ function applyLanguage() {
   document.querySelector("#large-option").textContent = text.large;
   document.querySelector("#new-game").textContent = text.newGame;
   languageEl.value = language;
-
   setStatus(statusKey, statusArgs);
   updateMineCounter();
   updateTimer();
@@ -481,7 +445,6 @@ function newGame() {
     : [baseRows, baseCols];
 
   mineTotal = selectedMineTotal;
-
   cells = Array.from({ length: rows * cols }, (_, id) => ({
     id,
     row: Math.floor(id / cols),
@@ -498,7 +461,6 @@ function newGame() {
   gameWon = false;
   flagMode = false;
   startedAt = 0;
-
   clearInterval(timerId);
   timerId = null;
 
@@ -512,26 +474,14 @@ function newGame() {
 
 function neighbors(cell) {
   const offsets = cell.row % 2 === 0
-    ? [
-        [0, -1], [0, 1],
-        [-1, -1], [-1, 0],
-        [1, -1], [1, 0]
-      ]
-    : [
-        [0, -1], [0, 1],
-        [-1, 0], [-1, 1],
-        [1, 0], [1, 1]
-      ];
+    ? [[0, -1], [0, 1], [-1, -1], [-1, 0], [1, -1], [1, 0]]
+    : [[0, -1], [0, 1], [-1, 0], [-1, 1], [1, 0], [1, 1]];
 
   return offsets
     .map(([dr, dc]) => {
       const row = cell.row + dr;
       const col = cell.col + dc;
-
-      if (row < 0 || row >= rows || col < 0 || col >= cols) {
-        return null;
-      }
-
+      if (row < 0 || row >= rows || col < 0 || col >= cols) return null;
       return cells[row * cols + col];
     })
     .filter(Boolean);
@@ -540,12 +490,12 @@ function neighbors(cell) {
 function placeMines(firstCell) {
   const candidates = cells.filter(cell => cell !== firstCell);
 
-  for (let i = candidates.length - 1; i > 0; i--) {
+  for (let i = candidates.length - 1; i > 0; i -= 1) {
     const j = Math.floor(Math.random() * (i + 1));
     [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
   }
 
-  for (let i = 0; i < mineTotal; i++) {
+  for (let i = 0; i < mineTotal; i += 1) {
     candidates[i].mine = true;
   }
 
@@ -557,14 +507,10 @@ function placeMines(firstCell) {
 }
 
 function updateTimer() {
-  if (started && !ended) {
-    const seconds = Math.floor((Date.now() - startedAt) / 1000);
-    timerEl.textContent = translate("time", { seconds });
-  } else {
-    timerEl.textContent = translate("time", {
-      seconds: started ? Math.floor((Date.now() - startedAt) / 1000) : 0
-    });
-  }
+  const seconds = started
+    ? Math.floor((Date.now() - startedAt) / 1000)
+    : 0;
+  timerEl.textContent = translate("time", { seconds });
 }
 
 function reveal(cell) {
@@ -625,9 +571,7 @@ function checkWin() {
     .filter(cell => !cell.mine)
     .every(cell => cell.revealed);
 
-  if (allSafeCellsRevealed) {
-    finishGame(true);
-  }
+  if (allSafeCellsRevealed) finishGame(true);
 }
 
 function finishGame(won) {
@@ -661,7 +605,7 @@ function updateFlagModeButton() {
 }
 
 let hexWidth = 40;
-let hexHeight = 46.15; // proportion for pointy-topped hexes
+let hexHeight = 46.15;
 
 function resizeHexes() {
   if (!cols) return;
@@ -669,6 +613,7 @@ function resizeHexes() {
   const maxWidth = window.innerWidth <= 600 ? 44 : 52;
   const availableWidth = Math.max(0, window.innerWidth - 24);
   const fittedWidth = availableWidth / (cols + 0.5);
+
   hexWidth = Math.min(maxWidth, Math.max(30, fittedWidth));
   hexHeight = hexWidth * (60 / 52);
 
@@ -693,8 +638,6 @@ function getHexPoints(x, y, w, h) {
   `;
 }
 
-let hoveredCellId = null;
-
 function render() {
   if (!cells) return;
 
@@ -703,7 +646,6 @@ function render() {
 
   const paintPriority = cell => {
     if (ended && cell.mine) return 4;
-    if (hoveredCellId === cell.id) return 3;
     if (cell.flagged) return 2;
     return cell.revealed ? 0 : 1;
   };
@@ -712,20 +654,24 @@ function render() {
     (a, b) => paintPriority(a) - paintPriority(b) || a.id - b.id
   );
 
-  const groups = new Map();
-
   for (const cell of orderedCells) {
     const row = cell.row;
     const col = cell.col;
     const x = col * hexWidth + (row % 2 === 1 ? hexWidth * 0.5 : 0);
     const y = row * (hexHeight * 0.75);
 
-    const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
-    g.setAttribute("class", "hex-group");
-    g.setAttribute("transform", `translate(${x}, ${y})`);
-    g.setAttribute("role", "button");
+    const group = document.createElementNS(
+      "http://www.w3.org/2000/svg",
+      "g"
+    );
+    group.setAttribute("class", "hex-group");
+    group.setAttribute("transform", `translate(${x}, ${y})`);
+    group.setAttribute("role", "button");
 
-    const polygon = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+    const polygon = document.createElementNS(
+      "http://www.w3.org/2000/svg",
+      "polygon"
+    );
     polygon.setAttribute("points", getHexPoints(0, 0, hexWidth, hexHeight));
     polygon.setAttribute("class", "hex");
 
@@ -740,7 +686,10 @@ function render() {
         if (cell.hit) {
           content = "💥";
           extraClass += " mine-hit";
-          label = translate("cellExploded", { row: row + 1, col: col + 1 });
+          label = translate("cellExploded", {
+            row: row + 1,
+            col: col + 1
+          });
         } else {
           content = "💣";
           extraClass += gameWon ? " mine-win" : " mine-lost";
@@ -767,35 +716,24 @@ function render() {
       polygon.setAttribute("class", `hex ${extraClass}`);
     }
 
-    g.setAttribute("aria-label", label);
-    g.append(polygon);
+    group.setAttribute("aria-label", label);
+    group.append(polygon);
 
     if (content) {
-      const textEl = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      const textEl = document.createElementNS(
+        "http://www.w3.org/2000/svg",
+        "text"
+      );
       textEl.textContent = content;
       textEl.setAttribute("x", hexWidth / 2);
       textEl.setAttribute("y", hexHeight / 2);
       textEl.setAttribute("dominant-baseline", "central");
       textEl.setAttribute("text-anchor", "middle");
       textEl.setAttribute("class", "hex-text");
-      g.append(textEl);
+      group.append(textEl);
     }
 
-    g.addEventListener("pointerenter", () => {
-      hoveredCellId = cell.id;
-      reorderGroups();
-    });
-
-    g.addEventListener("pointerleave", () => {
-      if (hoveredCellId === cell.id) {
-        hoveredCellId = null;
-        reorderGroups();
-      }
-    });
-
-    g.addEventListener("click", () => {
-      hoveredCellId = null;
-
+    group.addEventListener("click", () => {
       if (flagMode) {
         toggleFlag(cell);
       } else {
@@ -803,26 +741,12 @@ function render() {
       }
     });
 
-    g.addEventListener("contextmenu", event => {
+    group.addEventListener("contextmenu", event => {
       event.preventDefault();
       toggleFlag(cell);
     });
 
-    groups.set(cell.id, g);
-    boardEl.append(g);
-  }
-
-  function reorderGroups() {
-    for (const cell of orderedCells) {
-      if (cell.id !== hoveredCellId) {
-        boardEl.append(groups.get(cell.id));
-      }
-    }
-
-    if (hoveredCellId !== null) {
-      const hoveredGroup = groups.get(hoveredCellId);
-      if (hoveredGroup) boardEl.append(hoveredGroup);
-    }
+    boardEl.append(group);
   }
 }
 
@@ -831,7 +755,6 @@ sizeEl.addEventListener("change", newGame);
 
 flagModeButton.addEventListener("click", () => {
   if (ended) return;
-
   flagMode = !flagMode;
   updateFlagModeButton();
   setStatus(flagMode ? "flagModeOnStatus" : "flagModeOffStatus");
