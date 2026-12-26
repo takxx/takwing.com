@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LexiGrid</title>
+
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0d1117;
+  --panel: #161b22;
+  --cell: #20272f;
+  --cell-border: rgba(148, 163, 184, .35);
+  --text: #e5e7eb;
+  --muted: #9ca3af;
+  --control-bg: #252d36;
+  --control-border: #46515e;
+  --wrong: #ef7777;
+  --mint: #a7f3d0;
+  --mint-dark: #064e3b;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  min-height: 100%;
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 15px;
+}
+
+#mosaic-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+main {
+  width: min(94vw, 640px);
+  margin: 0 auto;
+  padding: 22px 0 35px;
+  position: relative;
+  z-index: 1;
+}
+
+h1 {
+  margin: 0 0 12px;
+  text-align: center;
+  font-size: 24px;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 10px;
+  border: 1px solid rgba(148, 163, 184, .12);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+button, select {
+  border: 1px solid var(--control-border);
+  border-radius: 7px;
+  padding: 8px 10px;
+  background: var(--control-bg);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  touch-action: manipulation;
+}
+
+button:hover, select:hover {
+  border-color: #64748b;
+  background: #303a46;
+}
+
+button:focus-visible, select:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+
+.board-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+#board {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--n), minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border: 2px solid rgba(203, 213, 225, .65);
+  border-radius: 4px;
+  background: var(--cell-border);
+  touch-action: manipulation;
+}
+
+.cell {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--cell-border);
+  border-radius: 2px;
+  background: var(--cell);
+  color: var(--text);
+  font-size: clamp(18px, 6vw, 34px);
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.cell.black {
+  background: #080b0f;
+  color: transparent;
+  border-color: #080b0f;
+}
+
+.cell.error-touch {
+  background: #9f2727;
+  color: transparent;
+  border-color: #ef7777;
+}
+
+.cell.error-word {
+  background: #4a2857;
+  color: #f3d9ff;
+  border-color: #c084fc;
+}
+
+/* Outline disconnected white cells without covering their fill color. */
+.cell.error-separated {
+  outline: 3px solid #e58a00;
+  outline-offset: 1px;
+  z-index: 1;
+}
+
+.board-wrap.complete .cell:not(.black) {
+  background: var(--mint);
+  color: var(--mint-dark);
+  border-color: #6ee7b7;
+}
+
+#status {
+  min-height: 20px;
+  margin: 10px 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+#status.good { color: var(--mint); }
+#status.error { color: var(--wrong); }
+
+.instructions {
+  margin: 14px 0 0;
+  padding-left: 22px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.language-control {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 22px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.language-control select { min-width: 130px; }
+
+@media (orientation: landscape) {
+  main {
+    --board-size: min(56vw, calc(100vh - 44px), 640px);
+    --board-size: min(56vw, calc(100svh - 44px), 640px);
+    display: grid;
+    grid-template-columns: minmax(0, var(--board-size)) minmax(0, 1fr);
+    grid-template-rows: repeat(5, max-content);
+    column-gap: 24px;
+    row-gap: 12px;
+    align-items: start;
+    align-content: start;
+    width: min(96vw, 1100px);
+    padding: 22px 0;
+  }
+
+  .board-wrap { grid-column: 1; grid-row: 1 / 6; }
+  h1 { grid-column: 2; grid-row: 1; margin: 0; }
+  .bar { grid-column: 2; grid-row: 2; margin: 0; }
+  #status { grid-column: 2; grid-row: 3; margin: 0; }
+  .instructions { grid-column: 2; grid-row: 4; margin: 0; }
+  .language-control { grid-column: 2; grid-row: 5; margin: 0; }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  main { column-gap: 16px; row-gap: 8px; }
+  h1 { font-size: 20px; }
+  .bar { gap: 6px; padding: 8px; }
+  .instructions { font-size: 12px; }
+}
+</style>
+</head>
+
+<body>
+<canvas id="mosaic-bg" aria-hidden="true"></canvas>
+<main>
+  <h1 id="title">LexiGrid</h1>
+
+  <div class="bar">
+    <label for="size" id="sizeLabel">Size</label>
+    <select id="size" aria-label="Size">
+      <option value="4">4 × 4</option>
+      <option value="5" selected>5 × 5</option>
+      <option value="6">6 × 6</option>
+      <option value="7">7 × 7</option>
+    </select>
+    <button id="new" type="button">New puzzle</button>
+    <button id="reset" type="button">Reset</button>
+    <button id="check" type="button">Check</button>
+  </div>
+
+  <div class="board-wrap" id="boardWrap">
+    <div id="board" role="grid" aria-label="Word puzzle"></div>
+  </div>
+
+  <div id="status" aria-live="polite">Loading dictionary…</div>
+
+  <ul class="instructions" id="instructions">
+    <li>Shade cells so no two shaded cells touch, even diagonally? No—only cells sharing an edge count as touching.</li>
+    <li>All unshaded cells must be connected by edges.</li>
+    <li>Every horizontal and vertical unshaded run of two or more letters must be a dictionary word.</li>
+  </ul>
+
+  <div class="language-control">
+    <label for="language" id="languageLabel">Language</label>
+    <select id="language" aria-label="Language">
+      <option value="en">English</option>
+      <option value="es">Español</option>
+    </select>
+  </div>
+</main>
+
+<script>
+const board = document.querySelector("#board");
+const boardWrap = document.querySelector("#boardWrap");
+const statusEl = document.querySelector("#status");
+const sizeSelect = document.querySelector("#size");
+const languageSelect = document.querySelector("#language");
+
+const text = {
+  en: {
+    title: "LexiGrid",
+    size: "Grid size",
+    newPuzzle: "New puzzle",
+    reset: "Reset",
+    check: "Check",
+    language: "Language",
+    loading: "Loading dictionary…",
+    ready: "Puzzle ready. Shade cells, then check your solution.",
+    generating: "Generating puzzle…",
+    loadError: "Could not load the word list. Check that the JSON file exists at ",
+    generationError: "Could not generate a puzzle with this dictionary and grid size. Try again or choose another size.",
+    solved: "Solved!",
+    badTouch: "some shaded cells touch each other",
+    badConnect: "the unshaded cells aren’t fully connected",
+    badWords: "some unshaded letter groups aren’t valid words",
+    checkPrefix: "Check the highlighted cells: ",
+    instructions: [
+      "Shade cells so no two shaded cells share an edge.",
+      "All unshaded cells must remain connected.",
+      "Every horizontal and vertical sequence of two or more unshaded letters must form a valid dictionary word."
+    ]
+  },
+  es: {
+    title: "Léxico Oculto",
+    size: "Tamaño",
+    newPuzzle: "Nuevo puzzle",
+    reset: "Reiniciar",
+    check: "Comprobar",
+    language: "Idioma",
+    loading: "Cargando diccionario…",
+    ready: "Puzzle listo. Sombrea casillas y comprueba tu solución.",
+    generating: "Generando puzzle…",
+    loadError: "No se pudo cargar la lista de palabras. Comprueba que exista el archivo JSON en ",
+    generationError: "No se pudo generar un puzzle con este diccionario y tamaño. Inténtalo de nuevo o elige otro tamaño.",
+    solved: "¡Resuelto!",
+    badTouch: "hay casillas sombreadas juntas",
+    badConnect: "las casillas sin sombrear no están conectadas",
+    badWords: "algunas secuencias sin sombrear no son palabras válidas",
+    checkPrefix: "Revisa las casillas resaltadas: ",
+    instructions: [
+      "Sombrea casillas de modo que ninguna casilla sombreada comparta un lado con otra.",
+      "Todas las casillas sin sombrear deben estar conectadas entre sí.",
+      "Cada secuencia horizontal y vertical de dos o más letras sin sombrear debe formar una palabra del diccionario."
+    ]
+  }
+};
+
+function getInitialLanguage() {
+  const supported = ["en", "es"];
+  const requested = new URLSearchParams(window.location.search)
+    .get("lang")
+    ?.toLowerCase()
+    .split("-")[0];
+
+  // A supported ?lang=en or ?lang=es takes priority.
+  if (supported.includes(requested)) return requested;
+
+  // Otherwise, use the first supported browser language.
+  for (const preference of navigator.languages || [navigator.language]) {
+    const base = preference?.toLowerCase().split("-")[0];
+    if (supported.includes(base)) return base;
+  }
+
+  return "en";
+}
+
+let lang = getInitialLanguage();
+let n = Number(sizeSelect.value);
+let words = new Set();
+let wordsByLength = new Map();
+let puzzle = [];
+let shaded = [];
+let diagnostics = emptyDiagnostics();
+
+function emptyDiagnostics() {
+  return { touching: new Set(), separated: new Set(), wrongWords: new Set() };
+}
+
+function setStatus(message, type = "") {
+  statusEl.textContent = message;
+  statusEl.className = type;
+}
+
+function applyLanguage() {
+  const t = text[lang];
+  languageSelect.value = lang;
+  document.documentElement.lang = lang;
+  document.title = t.title;
+  document.querySelector("#title").textContent = t.title;
+  document.querySelector("#sizeLabel").textContent = t.size;
+  document.querySelector("#new").textContent = t.newPuzzle;
+  document.querySelector("#reset").textContent = t.reset;
+  document.querySelector("#check").textContent = t.check;
+  document.querySelector("#languageLabel").textContent = t.language;
+
+  const list = document.querySelector("#instructions");
+  list.replaceChildren();
+  for (const instruction of t.instructions) {
+    const item = document.createElement("li");
+    item.textContent = instruction;
+    list.append(item);
+  }
+}
+
+function normalizeWord(word) {
+  return word.trim().normalize("NFC").toLocaleUpperCase(lang);
+}
+
+async function loadDictionary() {
+  setStatus(text[lang].loading);
+  const response = await fetch(`/util/wordlist/${lang}.json`);
+  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+
+  const data = await response.json();
+  if (!Array.isArray(data) || !data.every(word => typeof word === "string")) {
+    throw new Error("Expected a JSON array of words.");
+  }
+
+  words = new Set(data.map(normalizeWord).filter(word => /^\p{L}+$/u.test(word)));
+  wordsByLength = new Map();
+
+  for (const word of words) {
+    const length = [...word].length;
+    if (!wordsByLength.has(length)) wordsByLength.set(length, []);
+    wordsByLength.get(length).push(word);
+  }
+}
+
+function shuffle(items) {
+  const result = items.slice();
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+function connectedWhites(mask) {
+  let start = null;
+  let total = 0;
+
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      if (!mask[r][c]) {
+        total++;
+        if (!start) start = [r, c];
+      }
+    }
+  }
+
+  if (!start) return false;
+
+  const stack = [start];
+  const seen = new Set([start.join(",")]);
+
+  while (stack.length) {
+    const [r, c] = stack.pop();
+
+    for (const [dr, dc] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nr = r + dr;
+      const nc = c + dc;
+      const key = `${nr},${nc}`;
+
+      if (nr >= 0 && nr < n && nc >= 0 && nc < n &&
+          !mask[nr][nc] && !seen.has(key)) {
+        seen.add(key);
+        stack.push([nr, nc]);
+      }
+    }
+  }
+
+  return seen.size === total;
+}
+
+function touchesBlack(mask, r, c) {
+  return (r > 0 && mask[r - 1][c]) ||
+    (r + 1 < n && mask[r + 1][c]) ||
+    (c > 0 && mask[r][c - 1]) ||
+    (c + 1 < n && mask[r][c + 1]);
+}
+
+function makeMask() {
+  for (let attempt = 0; attempt < 700; attempt++) {
+    const mask = Array.from({ length: n }, () => Array(n).fill(false));
+    const cells = shuffle(
+      Array.from({ length: n * n }, (_, i) => [Math.floor(i / n), i % n])
+    );
+    const target = Math.max(2, Math.floor(n * n * 0.2));
+    let count = 0;
+
+    for (const [r, c] of cells) {
+      if (count >= target) break;
+      if (Math.random() < 0.7 || touchesBlack(mask, r, c)) continue;
+
+      mask[r][c] = true;
+      if (connectedWhites(mask)) count++;
+      else mask[r][c] = false;
+    }
+
+    if (count >= 2 && connectedWhites(mask)) return mask;
+  }
+
+  return null;
+}
+
+function getRuns(mask) {
+  const runs = [];
+
+  for (let r = 0; r < n; r++) {
+    let cells = [];
+    for (let c = 0; c <= n; c++) {
+      if (c < n && !mask[r][c]) cells.push([r, c]);
+      else {
+        if (cells.length >= 2) runs.push(cells);
+        cells = [];
+      }
+    }
+  }
+
+  for (let c = 0; c < n; c++) {
+    let cells = [];
+    for (let r = 0; r <= n; r++) {
+      if (r < n && !mask[r][c]) cells.push([r, c]);
+      else {
+        if (cells.length >= 2) runs.push(cells);
+        cells = [];
+      }
+    }
+  }
+
+  return runs;
+}
+
+function fillWords(mask) {
+  const grid = Array.from({ length: n }, () => Array(n).fill(""));
+  const runs = getRuns(mask);
+  let nodeCount = 0;
+  const nodeLimit = 12000;
+
+  function search(remaining) {
+    if (!remaining.length) return true;
+    if (++nodeCount > nodeLimit) return false;
+
+    let bestIndex = -1;
+    let bestCandidates = null;
+
+    for (let i = 0; i < remaining.length; i++) {
+      const run = remaining[i];
+      const length = run.length;
+      const pool = wordsByLength.get(length) || [];
+      const candidates = [];
+
+      for (const word of pool) {
+        const letters = [...word];
+        let fits = true;
+
+        for (let j = 0; j < run.length; j++) {
+          const [r, c] = run[j];
+          if (grid[r][c] && grid[r][c] !== letters[j]) {
+            fits = false;
+            break;
+          }
+        }
+
+        if (fits) candidates.push(word);
+      }
+
+      if (!candidates.length) return false;
+
+      if (bestCandidates === null || candidates.length < bestCandidates.length) {
+        bestIndex = i;
+        bestCandidates = candidates;
+        if (candidates.length === 1) break;
+      }
+    }
+
+    const run = remaining[bestIndex];
+    const rest = remaining.filter((_, i) => i !== bestIndex);
+
+    // Try a shuffled subset when a dictionary has many matching words.
+    const choices = shuffle(bestCandidates).slice(0, 180);
+
+    for (const word of choices) {
+      const letters = [...word];
+      const changed = [];
+
+      for (let j = 0; j < run.length; j++) {
+        const [r, c] = run[j];
+        if (!grid[r][c]) {
+          grid[r][c] = letters[j];
+          changed.push([r, c]);
+        }
+      }
+
+      if (search(rest)) return true;
+
+      for (const [r, c] of changed) grid[r][c] = "";
+    }
+
+    return false;
+  }
+
+  return search(runs) ? grid : null;
+}
+
+function randomLetter() {
+  const letters = [...new Set([...words].flatMap(word => [...word]))];
+  return letters[Math.floor(Math.random() * letters.length)] || "A";
+}
+
+async function generatePuzzle() {
+  n = Number(sizeSelect.value);
+  board.style.setProperty("--n", n);
+  boardWrap.classList.remove("complete");
+  diagnostics = emptyDiagnostics();
+  setStatus(text[lang].generating);
+
+  for (let attempt = 0; attempt < 180; attempt++) {
+    const mask = makeMask();
+    if (!mask) continue;
+
+    const filled = fillWords(mask);
+    if (!filled) continue;
+
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (mask[r][c]) filled[r][c] = randomLetter();
+        // A white singleton has no word-run requirement; give it a letter.
+        else if (!filled[r][c]) filled[r][c] = randomLetter();
+      }
+    }
+
+    puzzle = filled;
+    shaded = Array.from({ length: n }, () => Array(n).fill(false));
+    render();
+    setStatus(text[lang].ready);
+    return;
+  }
+
+  render();
+  setStatus(text[lang].generationError, "error");
+}
+
+function isBoardSolved() {
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      if (shaded[r][c] && touchesBlack(shaded, r, c)) return false;
+    }
+  }
+
+  return connectedWhites(shaded) && findWrongWordCells(shaded).size === 0;
+}
+
+function render() {
+  board.replaceChildren();
+
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      const key = `${r},${c}`;
+      const cell = document.createElement("button");
+      cell.type = "button";
+      cell.className = "cell" + (shaded[r][c] ? " black" : "");
+
+      if (diagnostics.touching.has(key)) cell.classList.add("error-touch");
+      if (diagnostics.separated.has(key)) cell.classList.add("error-separated");
+      if (diagnostics.wrongWords.has(key)) cell.classList.add("error-word");
+
+      cell.textContent = puzzle[r]?.[c] || "";
+      cell.setAttribute("role", "gridcell");
+      cell.setAttribute("aria-pressed", String(shaded[r][c]));
+      cell.setAttribute("aria-label", `Row ${r + 1}, column ${c + 1}`);
+
+      cell.addEventListener("click", () => {
+        shaded[r][c] = !shaded[r][c];
+        diagnostics = emptyDiagnostics();
+        boardWrap.classList.remove("complete");
+        render();
+      
+        if (isBoardSolved()) {
+          boardWrap.classList.add("complete");
+          setStatus(text[lang].solved, "good");
+        }
+      });
+
+      board.append(cell);
+    }
+  }
+}
+
+function findSeparatedWhites(mask) {
+  const components = [];
+  const seen = new Set();
+
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      const key = `${r},${c}`;
+      if (mask[r][c] || seen.has(key)) continue;
+
+      const component = [];
+      const stack = [[r, c]];
+      seen.add(key);
+
+      while (stack.length) {
+        const [cr, cc] = stack.pop();
+        component.push([cr, cc]);
+
+        for (const [dr, dc] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+          const nr = cr + dr;
+          const nc = cc + dc;
+          const nextKey = `${nr},${nc}`;
+
+          if (nr >= 0 && nr < n && nc >= 0 && nc < n &&
+              !mask[nr][nc] && !seen.has(nextKey)) {
+            seen.add(nextKey);
+            stack.push([nr, nc]);
+          }
+        }
+      }
+
+      components.push(component);
+    }
+  }
+
+  if (components.length <= 1) return new Set();
+
+  components.sort((a, b) => b.length - a.length);
+  const separated = new Set();
+
+  for (const component of components.slice(1)) {
+    for (const [r, c] of component) separated.add(`${r},${c}`);
+  }
+
+  return separated;
+}
+
+function findWrongWordCells(mask) {
+  const wrong = new Set();
+
+  for (const run of getRuns(mask)) {
+    const word = run.map(([r, c]) => puzzle[r][c]).join("");
+    if (!words.has(word)) {
+      for (const [r, c] of run) wrong.add(`${r},${c}`);
+    }
+  }
+
+  return wrong;
+}
+
+function checkPuzzle() {
+  const touching = new Set();
+
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      if (!shaded[r][c]) continue;
+
+      if (r + 1 < n && shaded[r + 1][c]) {
+        touching.add(`${r},${c}`);
+        touching.add(`${r + 1},${c}`);
+      }
+      if (c + 1 < n && shaded[r][c + 1]) {
+        touching.add(`${r},${c}`);
+        touching.add(`${r},${c + 1}`);
+      }
+    }
+  }
+
+  const separated = findSeparatedWhites(shaded);
+  const wrongWords = findWrongWordCells(shaded);
+  diagnostics = { touching, separated, wrongWords };
+  render();
+
+  const problems = [];
+  if (touching.size) problems.push(text[lang].badTouch);
+  if (separated.size) problems.push(text[lang].badConnect);
+  if (wrongWords.size) problems.push(text[lang].badWords);
+
+  if (!problems.length) {
+    boardWrap.classList.add("complete");
+    setStatus(text[lang].solved, "good");
+  } else {
+    boardWrap.classList.remove("complete");
+    setStatus(text[lang].checkPrefix + problems.join("; ") + ".", "error");
+  }
+}
+
+document.querySelector("#new").addEventListener("click", generatePuzzle);
+
+document.querySelector("#reset").addEventListener("click", () => {
+  shaded = Array.from({ length: n }, () => Array(n).fill(false));
+  diagnostics = emptyDiagnostics();
+  boardWrap.classList.remove("complete");
+  render();
+  setStatus(text[lang].ready);
+});
+
+document.querySelector("#check").addEventListener("click", checkPuzzle);
+
+sizeSelect.addEventListener("change", () => {
+  if (words.size) generatePuzzle();
+});
+
+languageSelect.addEventListener("change", async () => {
+  lang = languageSelect.value;
+  applyLanguage();
+
+  try {
+    await loadDictionary();
+    await generatePuzzle();
+  } catch (error) {
+    console.error(error);
+    setStatus(text[lang].loadError + `/util/wordlist/${lang}.json`, "error");
+  }
+});
+
+async function start() {
+  applyLanguage();
+
+  try {
+    await loadDictionary();
+    await generatePuzzle();
+  } catch (error) {
+    console.error(error);
+    setStatus(text[lang].loadError + `/util/wordlist/${lang}.json`, "error");
+  }
+}
+
+start();
+const mosaicColors = [
+  "#171b19",
+  "#1b201d",
+  "#202521",
+  "#252b26",
+  "#252b26",
+  "#2a302b",
+  "#303731",
+  "#363d37",
+];
+</script>
+<script src="../util/mosaic.js"></script>
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("/wordle/sw.js");
+    });
+  }
+</script>
+</body>
+</html>

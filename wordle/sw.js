@@ -1,8 +1,11 @@
-const CACHE_PREFIX = "wordle-";
-const CACHE_NAME = `${CACHE_PREFIX}261122`;
+const CACHE_PREFIX = "word-";
+const CACHE_NAME = `${CACHE_PREFIX}261226`;
 const FILES_TO_CACHE = [
   "./",
-  "./index.html",
+  "/buzzword/index.html",
+  "/lexigrid/index.html",
+  "/palabeja/index.html",
+  "/wordle/index.html",
   "/util/wordlist/en.json",
   "/util/wordlist/es.json",  
 ];
