@@ -1405,6 +1405,11 @@ button:focus-visible, select:focus-visible {
     $("size").value = "6";
   }
   N = Number($("size").value);
+  const requestedLanguage = new URLSearchParams(location.search).get("lang");
+  if (["en", "es", "zh"].includes(requestedLanguage)) {
+    language = requestedLanguage;
+    $("language").value = requestedLanguage;
+  }
   applyLanguage();
   queuePuzzleBuild();
 })();
