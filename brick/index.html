@@ -488,7 +488,7 @@ button:active {
     const rect = canvas.getBoundingClientRect();
     const x = ((event.clientX - rect.left) / rect.width) * W;
     paddle.x = Math.max(0, Math.min(W - paddle.w, x - paddle.w / 2));
-    if (!running && balls.length === 1) {
+    if (!running && !gameOver && balls.length === 1) {
       balls[0].x = paddle.x + paddle.w / 2;
     }
   }
@@ -558,7 +558,9 @@ button:active {
     }
 
     if (!running) {
-      if (balls.length === 1) balls[0].x = paddle.x + paddle.w / 2;
+      if (!gameOver && balls.length === 1) {
+        balls[0].x = paddle.x + paddle.w / 2;
+      }
       return;
     }
 
