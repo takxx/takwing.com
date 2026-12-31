@@ -447,24 +447,50 @@ function touchesBlack(mask, r, c) {
 }
 
 function makeMask() {
-  for (let attempt = 0; attempt < 700; attempt++) {
-    const mask = Array.from({ length: n }, () => Array(n).fill(false));
-    const cells = shuffle(
-      Array.from({ length: n * n }, (_, i) => [Math.floor(i / n), i % n])
-    );
-    const target = Math.max(2, Math.floor(n * n * 0.2));
-    let count = 0;
+  const minTarget = Math.max(2, Math.floor(n * n * 0.12));
+  const maxTarget = Math.min(
+    Math.floor(n * n * 0.35),
+    Math.floor((n * n + 1) / 2)
+  );
 
-    for (const [r, c] of cells) {
-      if (count >= target) break;
-      if (Math.random() < 0.7 || touchesBlack(mask, r, c)) continue;
+  const targets = shuffle(
+    Array.from(
+      { length: maxTarget - minTarget + 1 },
+      (_, i) => minTarget + i
+    )
+  );
 
-      mask[r][c] = true;
-      if (connectedWhites(mask)) count++;
-      else mask[r][c] = false;
+  for (const target of targets) {
+    for (let attempt = 0; attempt < 1200; attempt++) {
+      const mask = Array.from({ length: n }, () => Array(n).fill(false));
+      const cells = shuffle(
+        Array.from({ length: n * n }, (_, i) => [
+          Math.floor(i / n),
+          i % n
+        ])
+      );
+
+      let shadedCount = 0;
+
+      for (const [r, c] of cells) {
+        if (shadedCount >= target) break;
+        if (touchesBlack(mask, r, c)) continue;
+
+        mask[r][c] = true;
+
+        if (connectedWhites(mask)) {
+          shadedCount++;
+        } else {
+          mask[r][c] = false;
+        }
+      }
+
+      if (shadedCount !== target) continue;
+      if (!connectedWhites(mask)) continue;
+      if (getRuns(mask).some(run => run.length === 2)) continue;
+
+      return mask;
     }
-
-    if (count >= 2 && connectedWhites(mask)) return mask;
   }
 
   return null;
