@@ -174,16 +174,34 @@ button:focus-visible, select:focus-visible {
 }
 
 .language-control {
+  grid-area: language;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  margin-top: 22px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: .86rem;
 }
 
-.language-control select { min-width: 130px; }
+.language-link {
+  padding: 2px;
+  border: 0;
+  border-radius: 0;
+  color: var(--muted);
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.language-link[aria-current="true"] {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.language-link:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
 
 @media (orientation: landscape) {
   main {
@@ -205,7 +223,6 @@ button:focus-visible, select:focus-visible {
   .bar { grid-column: 2; grid-row: 2; margin: 0; }
   #status { grid-column: 2; grid-row: 3; margin: 0; }
   .instructions { grid-column: 2; grid-row: 4; margin: 0; }
-  .language-control { grid-column: 2; grid-row: 5; margin: 0; }
 }
 
 @media (orientation: landscape) and (max-height: 500px) {
@@ -247,13 +264,11 @@ button:focus-visible, select:focus-visible {
     <li>Every horizontal and vertical unshaded run of two or more letters must be a dictionary word.</li>
   </ul>
 
-  <div class="language-control">
-    <label for="language" id="languageLabel">Language</label>
-    <select id="language" aria-label="Language">
-      <option value="en">English</option>
-      <option value="es">Español</option>
-    </select>
-  </div>
+  <div><nav class="language-control" aria-label="Language">
+    <button class="language-link" type="button" data-lang="en" lang="en" aria-current="true">English</button>
+    <span aria-hidden="true">|</span>
+    <button class="language-link" type="button" data-lang="es" lang="es">Español</button>
+  </nav></div>
 </main>
 
 <script>
@@ -261,7 +276,7 @@ const board = document.querySelector("#board");
 const boardWrap = document.querySelector("#boardWrap");
 const statusEl = document.querySelector("#status");
 const sizeSelect = document.querySelector("#size");
-const languageSelect = document.querySelector("#language");
+const languageLinks = document.querySelectorAll(".language-link");
 
 const text = {
   en: {
@@ -350,7 +365,6 @@ function setStatus(message, type = "") {
 
 function applyLanguage() {
   const t = text[lang];
-  languageSelect.value = lang;
   document.documentElement.lang = lang;
   document.title = t.title;
   document.querySelector("#title").textContent = t.title;
@@ -358,7 +372,13 @@ function applyLanguage() {
   document.querySelector("#new").textContent = t.newPuzzle;
   document.querySelector("#reset").textContent = t.reset;
   document.querySelector("#check").textContent = t.check;
-  document.querySelector("#languageLabel").textContent = t.language;
+  languageLinks.forEach(link => {
+    if (link.dataset.lang === lang) {
+      link.setAttribute("aria-current", "true");
+    } else {
+      link.removeAttribute("aria-current");
+    }
+  });
 
   const list = document.querySelector("#instructions");
   list.replaceChildren();
@@ -792,17 +812,19 @@ sizeSelect.addEventListener("change", () => {
   if (words.size) generatePuzzle();
 });
 
-languageSelect.addEventListener("change", async () => {
-  lang = languageSelect.value;
-  applyLanguage();
+languageLinks.forEach(button => {
+  button.addEventListener("click", async () => {
+    lang = button.dataset.lang;
+    applyLanguage();
 
-  try {
-    await loadDictionary();
-    await generatePuzzle();
-  } catch (error) {
-    console.error(error);
-    setStatus(text[lang].loadError + `/util/wordlist/${lang}.json`, "error");
-  }
+    try {
+      await loadDictionary();
+      await generatePuzzle();
+    } catch (error) {
+      console.error(error);
+      setStatus(text[lang].loadError + `/util/wordlist/${lang}.json`, "error");
+    }
+  });
 });
 
 async function start() {

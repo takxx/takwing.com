@@ -175,14 +175,34 @@ button:hover,select:hover { filter:brightness(1.15) }
 .instructions ul { margin:6px 0 0;padding-left:20px }
 .instructions li { margin:4px 0 }
 .language-control {
-  grid-area:language;
-  display:flex;
-  align-items:center;
-  gap:8px;
-  color:var(--foam);
-  font-size:.86rem;
+  grid-area: language;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--foam);
+  font-size: .86rem;
 }
-.language-control select { min-width:170px }
+
+.language-link {
+  padding: 2px;
+  border: 0;
+  border-radius: 0;
+  color: var(--foam);
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.language-link[aria-current="true"] {
+  color: var(--sand);
+  font-weight: 700;
+}
+
+.language-link:focus-visible {
+  outline: 2px solid var(--white);
+  outline-offset: 3px;
+}
 @media(max-width:700px) {
   main.layout {
     width:min(92vw,560px);
@@ -195,7 +215,6 @@ button:hover,select:hover { filter:brightness(1.15) }
   }
   .board-area { align-self:auto }
   .board-shell { width:100% }
-  .language-control { justify-content:center }
 }
 @media(max-width:430px) {
   #board { gap:4px;padding:6px }
@@ -246,14 +265,14 @@ button:hover,select:hover { filter:brightness(1.15) }
     </ul>
   </section>
 
-  <div class="language-control">
-    <label for="language" id="languageLabel">Language</label>
-    <select id="language" aria-label="Language">
-      <option value="en">English</option>
-      <option value="es">Español</option>
-      <option value="zh">中文</option>
-    </select>
-  </div>
+  <nav class="language-control" aria-label="Language">
+    <button class="language-link" type="button" data-lang="en" lang="en" aria-current="true">English</button>
+    <span aria-hidden="true">|</span>
+    <button class="language-link" type="button" data-lang="es" lang="es">Español</button>
+    <span aria-hidden="true">|</span>
+    <button class="language-link" type="button" data-lang="zh" lang="zh">中文</button>
+  </nav>
+
 </main>
 
 <script>
@@ -306,7 +325,7 @@ button:hover,select:hover { filter:brightness(1.15) }
   const seaLife = ["🐙", "🫍", "🦀", "🐠", "🐡", "🦭", "🐬", "🐢", "🪼", "🪸", "🦞"];
   const board = document.getElementById("board");
   const sizeSelect = document.getElementById("size");
-  const languageSelect = document.getElementById("language");
+  const languageLinks = document.querySelectorAll(".language-link");
   const status = document.getElementById("status");
 
   let lang = "en";
@@ -335,7 +354,6 @@ button:hover,select:hover { filter:brightness(1.15) }
     const t = text[lang];
     document.documentElement.lang = t.lang;
     document.title = t.pageTitle;
-    document.getElementById("languageLabel").textContent = t.language;
     document.getElementById("title").textContent = t.title;
     document.getElementById("eyebrow").textContent = t.eyebrow;
     document.getElementById("subtitle").textContent = t.subtitle;
@@ -347,7 +365,13 @@ button:hover,select:hover { filter:brightness(1.15) }
     document.getElementById("instructionOne").textContent = t.one;
     document.getElementById("instructionTwo").textContent = t.two;
     document.getElementById("instructionThree").textContent = t.three;
-    languageSelect.value = lang;
+    languageLinks.forEach(link => {
+      if (link.dataset.lang === lang) {
+        link.setAttribute("aria-current", "true");
+      } else {
+        link.removeAttribute("aria-current");
+      }
+    });
     setStatus(statusKey, statusKey === "solved");
     render();
   }
@@ -801,12 +825,16 @@ button:hover,select:hover { filter:brightness(1.15) }
 
   sizeSelect.addEventListener("change", generatePuzzle);
 
-  languageSelect.addEventListener("change", () => {
-    lang = languageSelect.value;
-    const url = new URL(location.href);
-    url.searchParams.set("lang", lang);
-    history.replaceState(null, "", url);
-    applyLanguage();
+  languageLinks.forEach(link => {
+    link.addEventListener("click", () => {
+      lang = link.dataset.lang;
+  
+      const url = new URL(location.href);
+      url.searchParams.set("lang", lang);
+      history.replaceState(null, "", url);
+  
+      applyLanguage();
+    });
   });
 
   const requestedLanguage = new URLSearchParams(location.search).get("lang");

@@ -209,14 +209,30 @@ select:focus-visible {
   grid-area: language;
   display: flex;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: center;
   gap: 8px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: .86rem;
 }
 
-.language-control select {
-  min-width: 145px;
+.language-link {
+  padding: 2px;
+  border: 0;
+  border-radius: 0;
+  color: var(--muted);
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.language-link[aria-current="true"] {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.language-link:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
 }
 
 @media (max-width: 700px) {
@@ -242,10 +258,6 @@ select:focus-visible {
   #board {
     width: 100%;
     max-height: none;
-  }
-
-  .language-control {
-    justify-content: center;
   }
 }
 </style>
@@ -292,14 +304,13 @@ select:focus-visible {
     </ul>
   </section>
 
-  <div class="language-control">
-    <label for="language" id="languageLabel">Language</label>
-    <select id="language" aria-label="Language">
-      <option value="en">English</option>
-      <option value="es">Español</option>
-      <option value="zh">中文</option>
-    </select>
-  </div>
+  <div><nav class="language-control" aria-label="Language">
+    <button class="language-link" type="button" data-lang="en" lang="en" aria-current="true">English</button>
+    <span aria-hidden="true">|</span>
+    <button class="language-link" type="button" data-lang="es" lang="es">Español</button>
+    <span aria-hidden="true">|</span>
+    <button class="language-link" type="button" data-lang="zh" lang="zh">中文</button>
+  </nav></div>
 </main>
 
 <script>
@@ -335,6 +346,7 @@ const palette = [
   "#537f7a"
 ];
 
+const languageLinks = document.querySelectorAll(".language-link");
 const LANGUAGE_STORAGE_KEY = "shikaku-language";
 const SUPPORTED_LANGUAGES = ["en", "es", "zh"];
 
@@ -460,20 +472,6 @@ function getInitialLanguage() {
     return urlLanguage;
   }
 
-  let savedLanguage = null;
-
-  try {
-    savedLanguage = normalizeLanguage(
-      localStorage.getItem(LANGUAGE_STORAGE_KEY)
-    );
-  } catch {
-    savedLanguage = null;
-  }
-
-  if (savedLanguage) {
-    return savedLanguage;
-  }
-
   const browserLanguages = Array.isArray(navigator.languages)
     ? navigator.languages
     : [navigator.language];
@@ -521,12 +519,13 @@ function applyTranslations() {
   $("instructionTwo").textContent = t("instructionTwo");
   $("instructionThree").textContent = t("instructionThree");
 
-  $("languageLabel").textContent = t("language");
-  $("language").setAttribute(
-    "aria-label",
-    t("language")
-  );
-
+  languageLinks.forEach(link => {
+    if (link.dataset.lang === currentLanguage) {
+      link.setAttribute("aria-current", "true");
+    } else {
+      link.removeAttribute("aria-current");
+    }
+  });
   updateStatus();
 }
 
@@ -1195,23 +1194,14 @@ $("size").onchange = () => {
   $("new").click();
 };
 
-$("language").onchange = () => {
-  currentLanguage = $("language").value;
+document.querySelectorAll(".language-link").forEach(button => {
+  button.addEventListener("click", () => {
+    currentLanguage = button.dataset.lang;
+    applyTranslations();
+    setStatus(t("newPuzzleStatus")(clues.length));
+  });
+});
 
-  try {
-    localStorage.setItem(
-      LANGUAGE_STORAGE_KEY,
-      currentLanguage
-    );
-  } catch {
-    /* Storage may be unavailable. */
-  }
-
-  applyTranslations();
-  setStatus(t("newPuzzleStatus")(clues.length));
-};
-
-$("language").value = currentLanguage;
 applyTranslations();
 $("new").click();
 const mosaicColors = [

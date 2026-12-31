@@ -188,13 +188,31 @@ button:focus-visible, select:focus-visible {
   grid-area: language;
   display: flex;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: center;
   gap: 8px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: .86rem;
 }
 
-.language-control select { min-width: 145px; }
+.language-link {
+  padding: 2px;
+  border: 0;
+  border-radius: 0;
+  color: var(--muted);
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.language-link[aria-current="true"] {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.language-link:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
 
 @media (max-width: 700px) {
   main.layout {
@@ -214,7 +232,6 @@ button:focus-visible, select:focus-visible {
 
   .board-area { align-self: auto; }
   #board { width: 100%; max-height: none; }
-  .language-control { justify-content: center; }
 }
 </style>
 </head>
@@ -254,14 +271,13 @@ button:focus-visible, select:focus-visible {
     </ul>
   </section>
 
-  <div class="language-control">
-    <label for="language" id="languageLabel">Language</label>
-    <select id="language" aria-label="Language">
-      <option value="en">English</option>
-      <option value="es">Español</option>
-      <option value="zh">中文</option>
-    </select>
-  </div>
+  <div><nav class="language-control" aria-label="Language">
+    <button class="language-link" type="button" data-lang="en" lang="en" aria-current="true">English</button>
+    <span aria-hidden="true">|</span>
+    <button class="language-link" type="button" data-lang="es" lang="es">Español</button>
+    <span aria-hidden="true">|</span>
+    <button class="language-link" type="button" data-lang="zh" lang="zh">中文</button>
+  </nav></div>
 </main>
 
 <script>
@@ -269,6 +285,7 @@ button:focus-visible, select:focus-visible {
 
 (() => {
   const $ = id => document.getElementById(id);
+  const languageLinks = document.querySelectorAll(".language-link");
   const palette = [
     "#9A8B45", "#B27645", "#C95F4A", "#D6A83F",
     "#62644F", "#DECCAF", "#E58A62", "#908572",
@@ -376,9 +393,7 @@ button:focus-visible, select:focus-visible {
     }
   };
 
-  let language = ["en", "es", "zh"].includes($("language").value)
-    ? $("language").value
-    : "en";
+  let language = "en";
 
   let N = Number($("size").value) || 7;
   let clues = [];
@@ -414,8 +429,6 @@ button:focus-visible, select:focus-visible {
     $("size").setAttribute("aria-label", t("size"));
     $("new").textContent = t("newPuzzle");
     $("undo").textContent = t("undo");
-    $("languageLabel").textContent = t("language");
-    $("language").setAttribute("aria-label", t("language"));
     $("howToPlay").textContent = t("how");
     $("instructionOne").textContent = t("one");
     $("instructionTwo").textContent = t("two");
@@ -423,6 +436,14 @@ button:focus-visible, select:focus-visible {
     $("instructionFour").textContent = t("four");
     $("instructionFive").textContent = t("five");
     $("board").setAttribute("aria-label", t("title") + " board");
+
+    languageLinks.forEach(link => {
+      if (link.dataset.lang === language) {
+        link.setAttribute("aria-current", "true");
+      } else {
+        link.removeAttribute("aria-current");
+      }
+    });
 
     render();
   }
@@ -1394,11 +1415,12 @@ button:focus-visible, select:focus-visible {
     setStatus(t("undone"));
   });
 
-  $("language").addEventListener("change", () => {
-    language = ["en", "es", "zh"].includes($("language").value)
-      ? $("language").value
-      : "en";
-    applyLanguage();
+  document.querySelectorAll(".language-link").forEach(button => {
+    button.addEventListener("click", () => {
+      language = button.dataset.lang;
+  
+      applyLanguage();
+    });
   });
 
   if (![6,7,8].includes(Number($("size").value))) {
@@ -1406,10 +1428,7 @@ button:focus-visible, select:focus-visible {
   }
   N = Number($("size").value);
   const requestedLanguage = new URLSearchParams(location.search).get("lang");
-  if (["en", "es", "zh"].includes(requestedLanguage)) {
-    language = requestedLanguage;
-    $("language").value = requestedLanguage;
-  }
+  if (["en", "es", "zh"].includes(requestedLanguage)) language = requestedLanguage;
   applyLanguage();
   queuePuzzleBuild();
 })();

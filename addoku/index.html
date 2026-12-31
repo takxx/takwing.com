@@ -290,17 +290,33 @@ button:disabled {
 }
 
 .language-control {
+  grid-area: language;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  margin-top: 24px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: .86rem;
 }
 
-.language-control select {
-  min-width: 145px;
+.language-link {
+  padding: 2px;
+  border: 0;
+  border-radius: 0;
+  color: var(--muted);
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.language-link[aria-current="true"] {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.language-link:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -362,13 +378,6 @@ button:disabled {
   .help {
     grid-column: 2;
     grid-row: 5;
-    margin: 0;
-  }
-
-  .language-control {
-    grid-column: 2;
-    grid-row: 6;
-    flex-wrap: wrap;
     margin: 0;
   }
 
@@ -460,14 +469,13 @@ button:disabled {
 
   <p class="help" id="help"></p>
 
-  <div class="language-control">
-    <label for="language" id="languageLabel">Language</label>
-    <select id="language" aria-label="Language">
-      <option value="en">English</option>
-      <option value="es">Español</option>
-      <option value="zh">中文</option>
-    </select>
-  </div>
+  <div><nav class="language-control" aria-label="Language">
+    <button class="language-link" type="button" data-lang="en" lang="en" aria-current="true">English</button>
+    <span aria-hidden="true">|</span>
+    <button class="language-link" type="button" data-lang="es" lang="es">Español</button>
+    <span aria-hidden="true">|</span>
+    <button class="language-link" type="button" data-lang="zh" lang="zh">中文</button>
+  </nav></div>
 </main>
 
 <script>
@@ -491,7 +499,7 @@ const selectionSumEl = document.getElementById("selection-sum");
 const statusEl = document.getElementById("status");
 const difficultyEl = document.getElementById("difficulty");
 const notesButton = document.getElementById("notes");
-const languageEl = document.getElementById("language");
+const languageLinks = document.querySelectorAll(".language-link");
 const helpEl = document.getElementById("help");
 const newButton = document.getElementById("new");
 
@@ -658,11 +666,6 @@ function getInitialLanguage() {
 
   if (urlLanguage) return urlLanguage;
 
-  try {
-    const saved = normalizeLanguage(localStorage.getItem(LANGUAGE_KEY));
-    if (saved) return saved;
-  } catch (_) {}
-
   for (const language of navigator.languages || [navigator.language]) {
     const preferred = normalizeLanguage(language);
     if (preferred) return preferred;
@@ -694,10 +697,16 @@ function applyTranslations() {
 
   document.querySelector(".numbers").setAttribute("aria-label", t("numberPad"));
   document.getElementById("erasePad").textContent = t("erase");
-  document.getElementById("languageLabel").textContent = t("language");
-  languageEl.setAttribute("aria-label", t("language"));
   helpEl.innerHTML = t("help");
   boardEl.setAttribute("aria-label", t("documentTitle"));
+
+  languageLinks.forEach(link => {
+    if (link.dataset.lang === currentLanguage) {
+      link.setAttribute("aria-current", "true");
+    } else {
+      link.removeAttribute("aria-current");
+    }
+  });
 
   updateMode();
   render();
@@ -2027,20 +2036,17 @@ document.getElementById("notes").addEventListener("click", toggleNotes);
 
 difficultyEl.addEventListener("change", newGame);
 
-languageEl.addEventListener("change", () => {
-  currentLanguage = languageEl.value;
-
-  try {
-    localStorage.setItem(LANGUAGE_KEY, currentLanguage);
-  } catch (_) {}
-
-  applyTranslations();
+document.querySelectorAll(".language-link").forEach(button => {
+  button.addEventListener("click", () => {
+    currentLanguage = button.dataset.lang;
+    setStatus(t("initialStatus"));
+    applyTranslations();
+  });
 });
 
 window.addEventListener("resize", updateSelectionSum);
 
 buildBoard();
-languageEl.value = currentLanguage;
 applyTranslations();
 newGame();
 const mosaicColors = [
