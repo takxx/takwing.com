@@ -450,6 +450,50 @@ select {
     filter: brightness(1.3);
   }
 }
+
+.bottom-info {
+  margin: 14px auto 0;
+  max-width: 850px;
+  color: #ffffff;
+}
+
+.language-links {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+
+.language-links button {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
+
+.language-links button:hover {
+  background: none;
+  color: white;
+}
+
+.language-links button[aria-current="true"] {
+  font-weight: bold;
+  text-decoration: none;
+  color: #fff1a0;
+}
+
+.instructions {
+  display: inline-block;
+  margin: 12px auto 0;
+  padding-left: 22px;
+  text-align: left;
+  line-height: 1.5;
+}
+
 </style>
 </head>
 <body>
@@ -461,17 +505,6 @@ select {
     <button id="restartBtn" type="button"></button>
     <button id="undoBtn" type="button"></button>
     <button id="hintBtn" type="button"></button>
-
-    <label
-      for="languageSelect"
-      id="languageLabel"
-    ></label>
-
-    <select id="languageSelect">
-      <option value="en">English</option>
-      <option value="es">Español</option>
-      <option value="zh-Hant">中文</option>
-    </select>
 
     <span class="status">
       <span id="remainingLabel"></span>
@@ -493,6 +526,18 @@ select {
       aria-label="Mahjong Solitaire board"
     ></div>
   </div>
+  
+  <section class="bottom-info">
+    <ul id="instructions" class="instructions"></ul>
+    <div><br /><nav class="language-links" aria-label="Language">
+      <button type="button" data-language="en" lang="en">English</button>
+      <span aria-hidden="true">|</span>
+      <button type="button" data-language="es" lang="es">Español</button>
+      <span aria-hidden="true">|</span>
+      <button type="button" data-language="zh" lang="zh">中文</button>
+    </nav></div>
+  </section>
+
 </main>
 <script>
 "use strict";
@@ -509,7 +554,12 @@ const translations = {
     "selectMatch": "Select a matching tile.",
     "notMatch": "Those tiles do not match.",
     "noHint": "No matching moves available.",
-    "won": "You won!"
+    "won": "You won!",
+    instructions: [
+      "Match two identical free tiles to remove them.",
+      "A tile is free if no tile is on top of it and at least one side is open.",
+      "Clear the board to win."
+    ]
   },
   "es": {
     "title": "Mahjong Solitario",
@@ -522,9 +572,14 @@ const translations = {
     "selectMatch": "Selecciona una ficha emparejable.",
     "notMatch": "Esas fichas no emparejan.",
     "noHint": "No hay movimientos disponibles.",
-    "won": "¡Has ganado!"
+    "won": "¡Has ganado!",
+    instructions: [
+      "Empareja dos fichas libres iguales para eliminarlas.",
+      "Una ficha está libre si no tiene otra encima y tiene al menos un lado abierto.",
+      "Elimina todas las fichas para ganar."
+    ]
   },
-  "zh-Hant": {
+  "zh": {
     "title": "上海",
     "newGame": "新遊戲",
     "restart": "重新開始",
@@ -535,7 +590,12 @@ const translations = {
     "selectMatch": "請揀選一隻相同嘅牌",
     "notMatch": "呢兩隻牌唔一樣",
     "noHint": "已經冇牌行喇",
-    "won": "你贏咗喇！"
+    "won": "你贏咗喇！",
+    instructions: [
+      "配對兩隻相同而且可以移動嘅牌嚟消除。",
+      "牌頂冇其他牌壓住，而且至少一邊冇被擋住，就可以移動。",
+      "清晒所有牌就贏。"
+    ]
   }
 };
 
@@ -548,9 +608,9 @@ const restartButton = document.getElementById("restartBtn");
 const undoButton = document.getElementById("undoBtn");
 const hintButton = document.getElementById("hintBtn");
 const titleElement = document.getElementById("gameTitle");
-const languageLabel = document.getElementById("languageLabel");
 const remainingLabel = document.getElementById("remainingLabel");
-const languageSelect = document.getElementById("languageSelect");
+const instructionsElement = document.getElementById("instructions");
+const languageButtons = document.querySelectorAll("[data-language]");
 
 const requiredElements = [
   board,
@@ -562,15 +622,15 @@ const requiredElements = [
   undoButton,
   hintButton,
   titleElement,
-  languageLabel,
   remainingLabel,
-  languageSelect
+  instructionsElement
 ];
 
-if (requiredElements.some(element => !element)) {
-  throw new Error(
-    "Mahjong Solitaire: one or more required HTML elements are missing."
-  );
+if (
+  requiredElements.some(element => !element) ||
+  languageButtons.length === 0
+) {
+  throw new Error("Mahjong Solitaire: one or more required HTML elements are missing.");
 }
 
 const UNIT_X = 58;
@@ -656,7 +716,7 @@ function normalizeLanguage(language) {
     normalized.startsWith("zh-hk") ||
     normalized.startsWith("zh-mo")
   ) {
-    return "zh-Hant";
+    return "zh";
   }
 
   if (normalized === "es" || normalized.startsWith("es-")) return "es";
@@ -713,14 +773,29 @@ function translate(key) {
 
 function updateLanguage() {
   document.documentElement.lang = currentLanguage;
+
   titleElement.textContent = translate("title");
   newGameButton.textContent = translate("newGame");
   restartButton.textContent = translate("restart");
   undoButton.textContent = translate("undo");
-  languageLabel.textContent = translate("language");
   remainingLabel.textContent = translate("remaining");
   hintButton.textContent = translate("hint");
-  languageSelect.value = currentLanguage;
+  instructionsElement.replaceChildren(
+    ...translate("instructions").map(text => {
+      const item = document.createElement("li");
+      item.textContent = text;
+      return item;
+    })
+  );
+  languageButtons.forEach(button => {
+    const isCurrentLanguage = button.dataset.language === currentLanguage;
+
+    if (isCurrentLanguage) {
+      button.setAttribute("aria-current", "true");
+    } else {
+      button.removeAttribute("aria-current");
+    }
+  });
 
   if (message.dataset.state === "select") {
     message.textContent = translate("selectMatch");
@@ -734,16 +809,21 @@ function updateLanguage() {
   }
 }
 
-languageSelect.addEventListener("change", event => {
-  currentLanguage = normalizeLanguage(event.target.value) || "en";
+function setLanguage(language) {
+  const normalizedLanguage = normalizeLanguage(language);
 
-  try {
-    localStorage.setItem("mahjong-language", currentLanguage);
-  } catch {
-    // Language selection still works for this page session.
+  if (!normalizedLanguage) {
+    return;
   }
 
+  currentLanguage = normalizedLanguage;
   updateLanguage();
+}
+
+languageButtons.forEach(button => {
+  button.addEventListener("click", () => {
+    setLanguage(button.dataset.language);
+  });
 });
 
 function tileSpriteHref(symbol) {

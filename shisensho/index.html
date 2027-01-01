@@ -156,6 +156,41 @@ select { cursor: pointer; }
   pointer-events: none;
 }
 
+.bottom-info {
+  margin: 14px auto 0;
+  max-width: 850px;
+  color: #ffffff;
+}
+
+.language-links {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+
+.language-links button {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
+
+.language-links button:hover {
+  background: none;
+  color: white;
+}
+
+.language-links button[aria-current="true"] {
+  font-weight: bold;
+  text-decoration: none;
+  color: #fff1a0;
+}
+
 .instructions {
   display: inline-block;
   margin: 12px auto 0;
@@ -180,13 +215,6 @@ select { cursor: pointer; }
     <button id="undo" type="button" disabled>Undo</button>
     <button id="hint" type="button">Hint</button>
 
-    <label for="language" id="languageLabel">Language</label>
-    <select id="language">
-      <option value="en">English</option>
-      <option value="es">Español</option>
-      <option value="zh-Hant">中文</option>
-    </select>
-
     <span class="status">
       <span id="remainingLabel">Remaining:</span>
       <strong id="remaining">136</strong>
@@ -198,12 +226,21 @@ select { cursor: pointer; }
     <div id="gameBoard" aria-label="Shisen-sho board"></div>
   </div>
   
-  <ul class="instructions" aria-label="Game instructions">
-    <li id="instructionMatch"></li>
-    <li id="instructionPath"></li>
-    <li id="instructionClear"></li>
-    <li id="instructionTools"></li>
-  </ul> 
+  <section class="bottom-info">
+    <ul class="instructions" aria-label="Game instructions">
+      <li id="instructionMatch"></li>
+      <li id="instructionPath"></li>
+      <li id="instructionClear"></li>
+      <li id="instructionTools"></li>
+    </ul>
+    <div><br /><nav class="language-links" aria-label="Language">
+      <button type="button" data-language="en" lang="en">English</button>
+      <span aria-hidden="true">|</span>
+      <button type="button" data-language="es" lang="es">Español</button>
+      <span aria-hidden="true">|</span>
+      <button type="button" data-language="zh" lang="zh">中文</button>
+    </nav></div>
+  </section>
 </main>
 
 <script>
@@ -259,11 +296,11 @@ const translations = {
     instructionClear: "Elimina todas las fichas para ganar.",
     instructionTools: "Usa Pista para encontrar una jugada o Deshacer para dar marcha atrás."
   },
-  "zh-Hant": {
+  "zh": {
     title: "四川省", newGame: "新遊戲", restart: "重新開始",
     undo: "悔棋", hint: "提示", language: "語言",
-    remaining: "剩餘：", select: "請選擇一隻牌嚟配對。",
-    wrong: "呢兩隻牌唔一樣，或者路徑被阻擋。",
+    remaining: "剩餘：", select: "請選擇一隻相同嘅牌",
+    wrong: "呢兩隻牌唔一樣，或者路徑被阻擋",
     noHint: "已經冇牌行喇。", won: "你贏咗喇！",
     instructionMatch: "配對兩隻相同嘅牌。",
     instructionPath: "兩隻牌之間嘅路徑最多可以轉兩次彎。",
@@ -309,11 +346,11 @@ Object.assign(pathLayer.style, {
 board.appendChild(pathLayer);
 
 function getInitialLanguage() {
-  const supported = ["en", "es", "zh-Hant"];
+  const supported = ["en", "es", "zh"];
   const normalize = value => {
     const code = String(value || "").toLowerCase();
 
-    if (code === "zh" || code.startsWith("zh-")) return "zh-Hant";
+    if (code === "zh" || code.startsWith("zh-")) return "zh";
     if (code === "es" || code.startsWith("es-")) return "es";
     if (code === "en" || code.startsWith("en-")) return "en";
 
@@ -371,9 +408,17 @@ function updateLanguage() {
   $("instructionPath").textContent = t("instructionPath");
   $("instructionClear").textContent = t("instructionClear");
   $("instructionTools").textContent = t("instructionTools");
-  $("languageLabel").textContent = t("language");
   $("remainingLabel").textContent = t("remaining");
-  $("language").value = language;
+  
+  document.querySelectorAll(".language-links [data-language]").forEach(button => {
+    const isCurrentLanguage = button.dataset.language === language;
+
+    if (isCurrentLanguage) {
+      button.setAttribute("aria-current", "true");
+    } else {
+      button.removeAttribute("aria-current");
+    }
+  });
 
   if (message.dataset.key) setMessage(message.dataset.key);
 }
@@ -681,9 +726,11 @@ function newGame() {
   render();
 }
 
-$("language").addEventListener("change", event => {
-  language = event.target.value;
-  updateLanguage();
+document.querySelectorAll(".language-links [data-language]").forEach(button => {
+  button.addEventListener("click", () => {
+    language = button.dataset.language;
+    updateLanguage();
+  });
 });
 
 $("newGame").addEventListener("click", newGame);
