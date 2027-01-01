@@ -270,6 +270,36 @@ button:active {
   margin-top: 1rem;
 }
 
+.language-control {
+  grid-area: language;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--muted-color);
+  font-size: .86rem;
+}
+
+.language-link {
+  padding: 2px;
+  border: 0;
+  border-radius: 0;
+  color: var(--muted-color);
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.language-link[aria-current="true"] {
+  color: var(--text-color);
+  font-weight: 700;
+}
+
+.language-link:focus-visible {
+  outline: 2px solid var(--text-color);
+  outline-offset: 3px;
+}
+
 @keyframes countdown-pulse {
   from { opacity: 0.65; transform: scale(0.92); }
   to { opacity: 1; transform: scale(1.08); }
@@ -296,7 +326,7 @@ button:active {
       <select id="languageSelect" aria-label="Language">
         <option value="en">English</option>
         <option value="es">Español</option>
-        <option value="zh-Hant">中文</option>
+        <option value="zh">中文</option>
       </select>
     </div>
   </header>
@@ -361,12 +391,13 @@ button:active {
     <button id="overlayStart" data-i18n="start">Start Game</button>
 
     <div class="overlay-language">
-      <label for="overlayLanguageSelect" data-i18n="language">Language</label>
-      <select id="overlayLanguageSelect" aria-label="Language">
-        <option value="en">English</option>
-        <option value="es">Español</option>
-        <option value="zh-Hant">中文</option>
-      </select>
+      <nav class="language-control" aria-label="Language">
+        <button class="language-link" type="button" data-lang="en" lang="en" aria-current="true">English</button>
+        <span aria-hidden="true">|</span>
+        <button class="language-link" type="button" data-lang="es" lang="es">Español</button>
+        <span aria-hidden="true">|</span>
+        <button class="language-link" type="button" data-lang="zh" lang="zh">中文</button>
+      </nav>
     </div>
   </div>
 </div>
@@ -417,7 +448,7 @@ const translations = {
     finalScore: "Fin de la partida — puntuación: {score}",
     ready: "¿Preparado?"
   },
-  "zh-Hant": {
+  zh: {
     title: "心中有數",
     language: "語言",
     score: "分數",
@@ -441,7 +472,7 @@ const translations = {
 };
 
 const languageSelect = document.getElementById("languageSelect");
-const overlayLanguageSelect = document.getElementById("overlayLanguageSelect");
+const languageLinks = document.querySelectorAll(".language-link");
 const overlay = document.getElementById("instructionOverlay");
 const overlayStart = document.getElementById("overlayStart");
 const startButton = document.getElementById("startButton");
@@ -479,7 +510,7 @@ function normaliseLanguage(value) {
 
   if (code === "en" || code.startsWith("en-")) return "en";
   if (code === "es" || code.startsWith("es-")) return "es";
-  if (code === "zh" || code.startsWith("zh-")) return "zh-Hant";
+  if (code === "zh" || code.startsWith("zh-")) return "zh";
 
   return null;
 }
@@ -489,13 +520,6 @@ function chooseInitialLanguage() {
     new URLSearchParams(window.location.search).get("lang")
   );
   if (queryLanguage) return queryLanguage;
-
-  try {
-    const storedLanguage = normaliseLanguage(localStorage.getItem("summer-memories-language"));
-    if (storedLanguage) return storedLanguage;
-  } catch {
-    // Storage may be unavailable; continue with browser preferences.
-  }
 
   for (const preference of navigator.languages || [navigator.language]) {
     const browserLanguage = normaliseLanguage(preference);
@@ -510,7 +534,7 @@ function text(key) {
 }
 
 function applyLanguage() {
-  document.documentElement.lang = language === "zh-Hant" ? "zh-Hant" : language;
+  document.documentElement.lang = language;
   document.title = text("title");
   title.textContent = text("title");
 
@@ -522,24 +546,23 @@ function applyLanguage() {
   });
 
   languageSelect.value = language;
-  overlayLanguageSelect.value = language;
+  languageLinks.forEach(link => {
+    if (link.dataset.lang === language) {
+      link.setAttribute("aria-current", "true");
+    } else {
+      link.removeAttribute("aria-current");
+    }
+  });
   updateMessage();
 }
 
 function setLanguage(value, updateQuery = true) {
   language = normaliseLanguage(value) || "en";
-  try {
-    localStorage.setItem("summer-memories-language", language);
-  } catch {
-    // Language still works for this page if storage is unavailable.
-  }
-
   if (updateQuery) {
     const url = new URL(window.location.href);
-    url.searchParams.set("lang", language === "zh-Hant" ? "zh" : language);
+    url.searchParams.set("lang", language);
     window.history.replaceState({}, "", url);
   }
-
   applyLanguage();
 }
 
@@ -821,8 +844,10 @@ languageSelect.addEventListener("change", event => {
   setLanguage(event.target.value);
 });
 
-overlayLanguageSelect.addEventListener("change", event => {
-  setLanguage(event.target.value);
+document.querySelectorAll(".language-link").forEach(button => {
+  button.addEventListener("click", () => {
+    setLanguage(button.dataset.lang);
+  });
 });
 
 overlayStart.addEventListener("click", startGame);
