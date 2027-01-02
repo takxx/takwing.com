@@ -1,0 +1,877 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>¡Buen Camino!</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #182e6f;
+  --cell: #303a46;
+  --line: rgba(235, 241, 248, .85);
+  --text: #edf1f4;
+  --muted: #aab3bc;
+  --yellow: #f4d35e;
+  --blue: #168de0;
+  --red: #ff6262;
+  --control: #333d48;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  min-height: 100%;
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#mosaic-bg {position: fixed;inset: 0;z-index: 0;width: 100%;height: 100%;opacity: 0.18;pointer-events: none;}
+
+main {
+  width: min(94vw, 680px);
+  margin: 0 auto;
+  padding: 22px 0 30px;
+  position: relative;z-index: 1;
+}
+
+h1 {
+  margin: 0 0 12px;
+  color: var(--yellow);
+  text-align: center;
+  font-size: 25px;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  margin-bottom: 12px;
+  background: rgba(255,255,255,.05);
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 12px;
+}
+
+button, select {
+  color: var(--text);
+  background: var(--control);
+  border: 1px solid #586574;
+  border-radius: 7px;
+  padding: 8px 11px;
+  font: inherit;
+  touch-action: manipulation;
+}
+
+button { cursor: pointer; }
+
+button:hover, select:hover { background: #414d5a; }
+
+button:focus-visible, select:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+
+.board-wrap {
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+#board {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  border: 3px solid var(--line);
+  background: var(--line);
+  touch-action: none;
+  overscroll-behavior: contain;
+}
+
+.cell {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  place-items: center;
+  overflow: hidden;
+  background: var(--cell);
+  border: 1px solid rgba(255,255,255,.2);
+  color: var(--yellow);
+  cursor: pointer;
+}
+
+.cell.partition-right {
+  border-right: 3px solid var(--line);
+}
+
+.cell.partition-bottom {
+  border-bottom: 3px solid var(--line);
+}
+
+.cell.path { background: #07518a; }
+
+.cell.wrong { color: var(--red); }
+
+.arrow {
+  display: block;
+  line-height: 1;
+  font-size: clamp(24px, 7vw, 48px);
+}
+
+.fixed .arrow {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-weight: 900;
+  color: var(--yellow);
+  -webkit-text-stroke: 1.5px #fff;
+  paint-order: stroke fill;
+}
+
+.user .arrow {
+  font-family: "Segoe Print", "Bradley Hand", "Chalkboard SE",
+               "Comic Sans MS", cursive;
+  font-weight: 700;
+  transform: rotate(-4deg);
+  text-shadow: 1px 1px #a88420;
+}
+
+.goal { display: grid; place-items: center; }
+
+.concha {
+  display: block;
+  width: 72%;
+  height: 72%;
+  filter: drop-shadow(0 0 4px #f4d35e88);
+}
+
+#board.solved .cell {
+  background: #0879c7;
+  box-shadow: inset 0 0 18px #43b7ff;
+}
+
+#board.solved .cell.path { background: #168de0; }
+
+#status {
+  min-height: 20px;
+  margin: 10px 0 12px;
+  color: var(--muted);
+  text-align: center;
+  font-size: 13px;
+}
+
+#status.good { color: #8ee8ff; }
+
+#instructions {
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  color: var(--muted);
+}
+
+.language-control {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  color: var(--muted);
+}
+
+.language-control button {
+  border: 0;
+  padding: 2px;
+  color: var(--muted);
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.language-control button[aria-current="true"] {
+  color: var(--text);
+  font-weight: 700;
+}
+
+@media (orientation: landscape) {
+  main {
+    --board-size: min(56vw, calc(100svh - 40px), 680px);
+    display: grid;
+    grid-template-columns: minmax(0, var(--board-size)) minmax(0, 1fr);
+    grid-template-rows: max-content max-content max-content max-content;
+    column-gap: 24px;
+    row-gap: 12px;
+    align-content: start;
+    width: min(96vw, 1100px);
+    padding: 20px 0;
+  }
+
+  .board-wrap {
+    grid-column: 1;
+    grid-row: 1 / 5;
+  }
+
+  h1 {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+  }
+
+  .bar {
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0;
+  }
+
+  #status {
+    grid-column: 2;
+    grid-row: 3;
+    margin: 0;
+  }
+
+  #instructions {
+    grid-column: 2;
+    grid-row: 4;
+    margin-top: 0;
+  }
+  .language-control {
+    grid-column: 2;
+    grid-row: 5;
+    margin-top: 0;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  main { column-gap: 16px; row-gap: 8px; }
+  h1 { font-size: 20px; }
+  .bar { gap: 6px; padding: 8px; }
+  .bar button, .bar select { padding: 6px 8px; }
+}
+</style>
+</head>
+<body>
+<canvas id="mosaic-bg" aria-hidden="true"></canvas>
+<main>
+  <h1 id="title"></h1>
+
+  <div class="bar">
+    <label>
+      <span id="sizeLabel"></span>
+      <select id="size" aria-label="Board size">
+        <option value="4">4×4</option>
+        <option value="5" selected>5×5</option>
+        <option value="6">6×6</option>
+        <option value="7">7×7</option>
+      </select>
+    </label>
+    <button id="new" type="button"></button>
+    <button id="reset" type="button"></button>
+    <button id="undo" type="button"></button>
+  </div>
+
+  <div class="board-wrap">
+    <div id="board" aria-label="Puzzle board"></div>
+  </div>
+
+  <div id="status" aria-live="polite"></div>
+
+  <div class="instructions">
+    <ul id="instructions"></id>
+  </div>
+
+  <nav class="language-control" aria-label="Language">
+    <button type="button" data-lang="en" lang="en">English</button>
+    <span aria-hidden="true">|</span>
+    <button type="button" data-lang="es" lang="es">Español</button>
+    <span aria-hidden="true">|</span>
+    <button type="button" data-lang="zh" lang="zh-Hant">中文</button>
+  </nav>
+</main>
+
+<script>
+"use strict";
+
+const TEXT = {
+  en: {
+    title: "¡Buen Camino!",
+    board: "Board",
+    newPuzzle: "New puzzle",
+    reset: "Reset",
+    undo: "Undo",
+    generating: "Generating puzzle…",
+    ready: "Tap a cell to cycle its arrow: up, right, down, left, empty.",
+    instructions: [
+      "Fill each non-goal cell with an arrow.",
+      "Each outlined region must contain each arrow direction at most once.",
+      "Follow the arrows from any cell: they must lead to the concha."
+    ],
+    solved: "Puzzle complete!",
+    failed: "Generation failed; trying again…"
+  },
+  es: {
+    title: "¡Buen Camino!",
+    board: "Tablero",
+    newPuzzle: "Nuevo puzle",
+    reset: "Reiniciar",
+    undo: "Deshacer",
+    generating: "Generando puzle…",
+    ready: "Toca una casilla para cambiar la flecha: arriba, derecha, abajo, izquierda, vacío.",
+    instructions: [
+      "Rellena cada casilla que no sea la meta con una flecha.",
+      "En cada región delimitada, cada dirección de flecha puede aparecer como máximo una vez.",
+      "Sigue las flechas desde cualquier casilla: deben conducir a la concha."
+    ],
+    solved: "¡Puzle completado!",
+    failed: "No se pudo generar; volviendo a intentarlo…"
+  },
+  zh: {
+    title: "朝聖之旅",
+    board: "棋盤",
+    newPuzzle: "新謎題",
+    reset: "重設",
+    undo: "復原",
+    generating: "正在產生謎題…",
+    ready: "點選格子循環切換箭嘴：上、右、下、左、清除。",
+    instructions: [
+      "喺每個非目標格放置一個箭嘴。",
+      "每個以粗線分隔嘅區域內，同一方向嘅箭嘴最多只能出現一次。",
+      "從任何格子沿箭嘴前進，最後都必須到達貝殼。"
+    ],
+    solved: "謎題完成！",
+    failed: "產生失敗，正在重新嘗試…"
+  }
+};
+
+const DIRS = [[0,-1], [0,1], [-1,0], [1,0]];
+const ARROWS = ["↑", "↓", "←", "→"];
+const CYCLE = [0, 3, 1, 2, -1]; // up, right, down, left, empty
+const NODE_BUDGET = 5000;
+const GEN_BUDGET = 5000;
+const GEN_ATTEMPTS = 3000;
+
+let lang = "en";
+let current = null;
+let placementHistory = [];
+
+const $ = id => document.getElementById(id);
+
+function getLanguage() {
+  const requested = new URLSearchParams(location.search).get("lang");
+  if (requested !== null) {
+    const value = requested.toLowerCase();
+    return ["en", "es", "zh"].includes(value) ? value : "en";
+  }
+
+  const preferences = (navigator.languages || [navigator.language || "en"])
+    .map(value => value.toLowerCase());
+
+  if (preferences.some(value => value.startsWith("es"))) return "es";
+  if (preferences.some(value => value.startsWith("zh"))) return "zh";
+  return "en";
+}
+
+function applyLanguage() {
+  const t = TEXT[lang];
+  document.documentElement.lang = lang === "zh" ? "zh-Hant-HK" : lang;
+  document.title = t.title;
+  $("title").textContent = t.title;
+  $("sizeLabel").textContent = t.board;
+  $("new").textContent = t.newPuzzle;
+  $("reset").textContent = t.reset;
+  $("undo").textContent = t.undo;
+
+  const instructions = $("instructions");
+  instructions.replaceChildren(
+    ...t.instructions.map(text => {
+      const item = document.createElement("li");
+      item.textContent = text;
+      return item;
+    })
+  );
+
+  document.querySelectorAll(".language-control button").forEach(button => {
+    button.setAttribute("aria-current", String(button.dataset.lang === lang));
+  });
+}
+
+function hashSeed(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function mulberry32(a) {
+  return function () {
+    a |= 0;
+    a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+function shuffle(arr, rnd) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function makeGrid(W, H) {
+  const N = W * H;
+  const nbr = new Int32Array(N * 4).fill(-1);
+
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      DIRS.forEach(([dx, dy], d) => {
+        const nx = x + dx, ny = y + dy;
+        if (nx >= 0 && nx < W && ny >= 0 && ny < H) {
+          nbr[i * 4 + d] = ny * W + nx;
+        }
+      });
+    }
+  }
+  return { W, H, N, nbr };
+}
+
+function canAssign(g, cells) {
+  const { nbr } = g;
+  const avail = cells.map(c => {
+    const out = [];
+    for (let d = 0; d < 4; d++) {
+      if (nbr[c * 4 + d] >= 0) out.push(d);
+    }
+    return out;
+  });
+
+  function go(i, used) {
+    if (i === cells.length) return true;
+    for (const d of avail[i]) {
+      if (!(used & (1 << d)) && go(i + 1, used | (1 << d))) return true;
+    }
+    return false;
+  }
+
+  return go(0, 0);
+}
+
+function bfsOrder(g, goal, rnd) {
+  const { N, nbr } = g;
+  const seen = new Uint8Array(N);
+  const q = [goal];
+  seen[goal] = 1;
+
+  for (let h = 0; h < q.length; h++) {
+    const c = q[h];
+    const nb = [];
+    for (let d = 0; d < 4; d++) {
+      const n = nbr[c * 4 + d];
+      if (n >= 0) nb.push(n);
+    }
+    shuffle(nb, rnd);
+    for (const n of nb) {
+      if (!seen[n]) {
+        seen[n] = 1;
+        q.push(n);
+      }
+    }
+  }
+  return q.filter(c => c !== goal);
+}
+
+function partition(g, rnd, goal) {
+  const { N, nbr } = g;
+  const region = new Int32Array(N).fill(-1);
+  let R = 0;
+
+  for (const k of [4, 3, 2, 1]) {
+    for (const s of shuffle([...Array(N).keys()], rnd)) {
+      if (region[s] >= 0) continue;
+      const cells = [s];
+      region[s] = R;
+
+      while (cells.length < k) {
+        const cand = [];
+        for (const c of cells) {
+          for (let d = 0; d < 4; d++) {
+            const n = nbr[c * 4 + d];
+            if (n >= 0 && region[n] < 0 && !cand.includes(n)) cand.push(n);
+          }
+        }
+        if (!cand.length) break;
+        const n = cand[Math.floor(rnd() * cand.length)];
+        region[n] = R;
+        cells.push(n);
+      }
+
+      const ok = cells.length === k &&
+        (k === 1 || canAssign(g, cells.filter(c => c !== goal)));
+
+      if (ok || k === 1) {
+        R++;
+      } else {
+        for (const c of cells) region[c] = -1;
+      }
+    }
+  }
+  return { region, R };
+}
+
+function generateSolution(g, rnd) {
+  const { N, nbr } = g;
+
+  for (let attempt = 0; attempt < GEN_ATTEMPTS; attempt++) {
+    const goal = Math.floor(rnd() * N);
+    const { region, R } = partition(g, rnd, goal);
+    const arrow = new Int8Array(N).fill(-1);
+    const used = new Int32Array(R);
+    const order = bfsOrder(g, goal, rnd);
+    const dirOrder = [];
+
+    for (let c = 0; c < N; c++) {
+      dirOrder[c] = shuffle([0, 1, 2, 3], rnd);
+    }
+
+    let nodes = 0;
+
+    function place(k) {
+      if (k === order.length) return true;
+      const budget = Math.max(GEN_BUDGET, N * 8000);
+      if (++nodes > budget) return false;
+
+      const c = order[k];
+      for (const d of dirOrder[c]) {
+        const n = nbr[c * 4 + d];
+        if (n < 0) continue;
+        if (used[region[c]] & (1 << d)) continue;
+
+        let x = n;
+        while (x !== goal && arrow[x] >= 0) {
+          x = nbr[x * 4 + arrow[x]];
+        }
+        if (x === c) continue;
+
+        arrow[c] = d;
+        used[region[c]] |= 1 << d;
+
+        if (place(k + 1)) return true;
+
+        used[region[c]] &= ~(1 << d);
+        arrow[c] = -1;
+        if (nodes > GEN_BUDGET) return false;
+      }
+      return false;
+    }
+
+    if (place(0)) {
+      return { goal, region, R, arrow: Array.from(arrow) };
+    }
+  }
+
+  throw new Error("Could not generate a valid board with this seed.");
+}
+
+function countSolutions(g, region, R, goal, given, limit, budget) {
+  const { N, nbr } = g;
+  const arrow = Int8Array.from(given);
+  const used = new Int32Array(R);
+  let count = 0, nodes = 0, exhausted = false;
+
+  for (let c = 0; c < N; c++) {
+    if (c !== goal && arrow[c] >= 0) {
+      used[region[c]] |= 1 << arrow[c];
+    }
+  }
+
+  function legal(c) {
+    const out = [];
+    for (let d = 0; d < 4; d++) {
+      const n = nbr[c * 4 + d];
+      if (n < 0) continue;
+      if (used[region[c]] & (1 << d)) continue;
+
+      let x = n;
+      while (x !== goal && arrow[x] >= 0) {
+        x = nbr[x * 4 + arrow[x]];
+      }
+      if (x === c) continue;
+      out.push(d);
+    }
+    return out;
+  }
+
+  function rec() {
+    if (count >= limit) return;
+    if (++nodes > budget) {
+      exhausted = true;
+      return;
+    }
+
+    let best = -1, bestOpts = null;
+    for (let c = 0; c < N; c++) {
+      if (c === goal || arrow[c] >= 0) continue;
+      const opts = legal(c);
+      if (opts.length === 0) return;
+      if (!bestOpts || opts.length < bestOpts.length) {
+        best = c;
+        bestOpts = opts;
+        if (opts.length === 1) break;
+      }
+    }
+
+    if (best < 0) {
+      count++;
+      return;
+    }
+
+    for (const d of bestOpts) {
+      arrow[best] = d;
+      used[region[best]] |= 1 << d;
+      rec();
+      used[region[best]] &= ~(1 << d);
+      arrow[best] = -1;
+      if (count >= limit || exhausted) return;
+    }
+  }
+
+  rec();
+  return { count, exhausted };
+}
+
+function reduceClues(g, sol, target, rnd) {
+  const { N } = g;
+  const clues = sol.arrow.slice();
+  let count = clues.filter(v => v >= 0).length;
+  const order = shuffle([...Array(N).keys()].filter(c => c !== sol.goal), rnd);
+
+  for (const c of order) {
+    if (count <= target) break;
+    const test = clues.slice();
+    test[c] = -1;
+    const r = countSolutions(g, sol.region, sol.R, sol.goal, test, 2, NODE_BUDGET);
+    if (!r.exhausted && r.count === 1) {
+      clues[c] = -1;
+      count--;
+    }
+  }
+  return clues;
+}
+
+function generatePuzzle(size) {
+  const g = makeGrid(size, size);
+  const seed = String(Date.now()) + "-" + Math.random();
+  const rnd = mulberry32(hashSeed(seed));
+  const sol = generateSolution(g, rnd);
+  const target = Math.max(2, Math.round(0.35 * g.N - 4.2));
+  const clues = reduceClues(g, sol, target, rnd);
+  return { g, sol, clues };
+}
+
+function invalidCells() {
+  const { g, sol, player } = current;
+  const bad = new Set();
+  const used = new Int32Array(sol.R);
+
+  for (let c = 0; c < g.N; c++) {
+    if (c === sol.goal || player[c] < 0) continue;
+    const d = player[c];
+
+    if (g.nbr[c * 4 + d] < 0) bad.add(c);
+
+    const bit = 1 << d;
+    if (used[sol.region[c]] & bit) {
+      bad.add(c);
+      for (let other = 0; other < c; other++) {
+        if (other !== sol.goal &&
+            player[other] === d &&
+            sol.region[other] === sol.region[c]) {
+          bad.add(other);
+        }
+      }
+    } else {
+      used[sol.region[c]] |= bit;
+    }
+  }
+  return bad;
+}
+
+function reachesGoal(start) {
+  const { g, sol, player } = current;
+  const seen = new Set();
+  let c = start;
+
+  while (c !== sol.goal && player[c] >= 0 && !seen.has(c)) {
+    seen.add(c);
+    c = g.nbr[c * 4 + player[c]];
+    if (c < 0) return false;
+  }
+  return c === sol.goal;
+}
+
+function isSolved(bad) {
+  const { g, sol, player } = current;
+  if (bad.size) return false;
+
+  for (let c = 0; c < g.N; c++) {
+    if (c !== sol.goal && (player[c] < 0 || !reachesGoal(c))) return false;
+  }
+  return true;
+}
+
+function conchaSvg() {
+  return `
+    <svg class="concha" xmlns="http://www.w3.org/2000/svg"
+         viewBox="60.5 -60.5 1507 1628" aria-label="Concha">
+      <g transform="rotate(90 814 753.5)">
+        <path fill="#FFCD00" d="M814.11 1444.41C801.13 1444.41 788.81 1440.45 778.47 1432.97L738.65 1403.82L359.92 1403.82L324.94 1125.3L72.71 941.71C65.56 900.57 61.93 858 61.93 814.77C61.93 399.96 399.3 62.7 814.11 62.7C1228.81 62.7 1566.18 400.07 1566.18 814.77C1566.18 857.12 1562.55 899.8 1555.4 941.82L1303.28 1125.41L1268.19 1403.93L889.57 1403.93L849.53 1433.41C839.74 1440.45 826.98 1444.41 814.11 1444.41Z"/>
+        <path fill="#305CDE" d="M718.41 1465.86L305.25 1465.86L266.86 1159.62L16.5 977.35C5.28 924 0 869.44 0 814.66C0 365.2 364.65 0.66 814 0.66C1263.35 0.66 1628 365.2 1628 814.66C1628 869.44 1622.5 924 1611.61 977.35L1361.25 1159.62L1322.64 1465.86L909.81 1465.86L885.94 1483.24C864.93 1498.42 839.63 1506.34 814 1506.34C788.37 1506.34 763.29 1498.53 742.17 1483.24L718.41 1465.86ZM775.72 1355.75C786.83 1363.89 800.25 1368.51 814 1368.51C827.75 1368.51 841.17 1363.78 852.5 1355.75L896.72 1323.52L1197.13 1323.52L1227.49 1080.86L1474.55 901.01C1482.03 872.74 1485.55 844.03 1485.55 814.77C1485.55 766.15 1475.54 718.08 1455.74 673.75L1017.83 1116.28L1443.53 590.92C1426.59 522.72 1389.41 461.23 1337.16 414.7L955.46 1073.16L1293.6 352.44C1249.82 294.14 1188.88 251.24 1119.47 229.79L885.94 1047.42L1056.44 196.02C1004.52 166.65 945.89 151.36 886.6 151.36C873.73 151.36 861.3 151.91 848.65 153.23L814 1038.62L779.24 153.12C766.81 151.8 754.27 151.25 741.62 151.25C681.89 151.25 623.81 166.54 571.67 195.91L742.17 1047.31L508.86 229.68C439.12 251.13 378.18 293.92 334.51 352.33L672.87 1073.16L291.17 414.7C238.59 461.23 201.52 522.72 184.8 590.92L610.5 1116.17L172.59 673.64C152.57 717.97 142.34 766.04 142.34 814.66C142.34 843.92 146.08 872.63 153.34 900.9L400.84 1080.75L430.98 1323.41L731.39 1323.41L775.72 1355.75Z"/>
+      </g>
+    </svg>`;
+}
+
+function render() {
+  if (!current) return;
+
+  const { g, sol, clues, player } = current;
+  const board = $("board");
+  const bad = invalidCells();
+  const solved = isSolved(bad);
+
+  board.style.gridTemplateColumns = `repeat(${g.W}, minmax(0, 1fr))`;
+  board.style.gridTemplateRows = `repeat(${g.H}, minmax(0, 1fr))`;
+  board.innerHTML = "";
+
+  for (let c = 0; c < g.N; c++) {
+    const cell = document.createElement("div");
+    cell.className = "cell";
+    cell.dataset.cell = c;
+
+    const x = c % g.W;
+    const y = Math.floor(c / g.W);
+
+    if (x < g.W - 1 && sol.region[c] !== sol.region[c + 1]) {
+      cell.classList.add("partition-right");
+    }
+    if (y < g.H - 1 && sol.region[c] !== sol.region[c + g.W]) {
+      cell.classList.add("partition-bottom");
+    }
+
+    if (c === sol.goal) {
+      cell.classList.add("goal");
+      cell.innerHTML = conchaSvg();
+    } else {
+      if (player[c] >= 0 && reachesGoal(c)) cell.classList.add("path");
+      if (clues[c] >= 0) cell.classList.add("fixed");
+      else if (player[c] >= 0) cell.classList.add("user");
+      if (bad.has(c)) cell.classList.add("wrong");
+
+      if (player[c] >= 0) {
+        const arrow = document.createElement("span");
+        arrow.className = "arrow";
+        arrow.textContent = ARROWS[player[c]];
+        cell.appendChild(arrow);
+      }
+    }
+
+    cell.addEventListener("pointerdown", event => {
+      event.preventDefault();
+      if (current.clues[c] >= 0 || c === current.sol.goal) return;
+      cycleCell(c);
+    });
+
+    board.appendChild(cell);
+  }
+
+  board.classList.toggle("solved", solved);
+  $("status").className = solved ? "good" : "";
+  $("status").textContent = solved ? TEXT[lang].solved : TEXT[lang].ready;
+}
+
+function cycleCell(c) {
+  const index = CYCLE.indexOf(current.player[c]);
+  const next = CYCLE[(index + 1) % CYCLE.length];
+  setArrow(c, next);
+}
+
+function setArrow(c, direction) {
+  if (!current || c === current.sol.goal || current.clues[c] >= 0) return;
+  if (direction >= 0) placementHistory.push(c);
+  current.player[c] = direction;
+  render();
+}
+
+function resetPuzzle() {
+  if (!current) return;
+  current.player = current.clues.slice();
+  placementHistory = [];
+  render();
+}
+
+function undo() {
+  if (!current) return;
+
+  while (placementHistory.length) {
+    const c = placementHistory.pop();
+    if (current.player[c] >= 0 && current.clues[c] < 0) {
+      current.player[c] = -1;
+      break;
+    }
+  }
+  render();
+}
+
+function tryGenerate() {
+  const size = Number($("size").value);
+  $("status").className = "";
+  $("status").textContent = TEXT[lang].generating;
+  $("board").innerHTML = "";
+  $("board").classList.remove("solved");
+  current = null;
+  placementHistory = [];
+
+  setTimeout(() => {
+    try {
+      const puzzle = generatePuzzle(size);
+      current = {
+        ...puzzle,
+        player: puzzle.clues.slice()
+      };
+      render();
+    } catch (error) {
+      $("status").textContent = TEXT[lang].failed;
+      setTimeout(tryGenerate, 30);
+    }
+  }, 30);
+}
+
+$("new").addEventListener("click", tryGenerate);
+$("reset").addEventListener("click", resetPuzzle);
+$("undo").addEventListener("click", undo);
+$("size").addEventListener("change", tryGenerate);
+
+document.querySelectorAll(".language-control button").forEach(button => {
+  button.addEventListener("click", () => {
+    lang = button.dataset.lang;
+    applyLanguage();
+    if (current) render();
+    else $("status").textContent = TEXT[lang].generating;
+  });
+});
+
+lang = getLanguage();
+applyLanguage();
+tryGenerate();
+const mosaicColors = ["#263858", "#2c3e60", "#3a4d70", "#1b2945"];
+</script>
+<script src="../util/mosaic6.js"></script>
+</body>
+</html>
